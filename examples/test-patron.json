@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "warlock",
+  "name": "The Test Patron",
+  "source": { "name": "Subclass Wizard Test", "abbreviation": "SWT" },
+  "expandedSpells": [
+    "faerie fire", "sleep",
+    "blur", "darkness",
+    "blink", "fly",
+    "dimension door", "greater invisibility",
+    "dominate person", "hold monster"
+  ],
+  "features": [
+    { "name": "Test Gift", "level": 1, "description": ["My patron grants me a small gift to test the generator", "This line tests \"quotes\" and an apostrophe's handling"] },
+    { "name": "Second Test Gift", "level": 1, "description": ["A second feature at level 1, to test feature keys"] },
+    { "name": "Test Ward", "level": 6, "description": ["A level 6 test feature"] },
+    { "name": "Test Step", "level": 10, "description": ["A level 10 test feature"] },
+    { "name": "Test Mastery", "level": 14, "description": ["A level 14 test feature"] }
+  ]
+}
