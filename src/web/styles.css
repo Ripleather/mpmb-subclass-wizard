@@ -1,0 +1,128 @@
+/* Tokens: MPMB's own motto is "more purple, more better", so the one accent is a deep purple.
+   Rulebook serif for headings and level numbers; the system sans for everything you read and type. */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --ink: #1b1e2b;
+  --muted: #5a5f73;
+  --line: #d3d6e0;
+  --accent: #5a3ea1;
+  --accent-ink: #3b2672;
+  --accent-soft: #ece7f7;
+  --danger: #a12b25;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --radius: 6px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); color: var(--ink); font: 1rem/1.55 var(--sans); }
+body { margin: 0; }
+
+h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0 0 0.5rem; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.3rem; margin-top: 2rem; }
+p { margin: 0 0 1rem; }
+a { color: var(--accent-ink); }
+
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.page { width: 100%; max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; flex: 1; }
+.lead { color: var(--muted); font-size: 1.1rem; max-width: 38rem; }
+.hint { color: var(--muted); font-size: 0.9rem; }
+.error { color: var(--danger); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Top bar */
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.brand { display: flex; align-items: baseline; gap: 0.75rem; min-width: 0; }
+.brand-name { font-family: var(--serif); font-weight: 600; white-space: nowrap; }
+.brand-work { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-actions { display: flex; gap: 1rem; }
+
+/* Steps: a real sequence, so they carry their numbers */
+.stepper { background: var(--surface); border-bottom: 1px solid var(--line); }
+.stepper ol { list-style: none; margin: 0 auto; padding: 0 1.25rem; max-width: 46rem; display: flex; gap: 0.25rem; overflow-x: auto; }
+.stepper button { flex-direction: row; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 0.75rem 0.75rem 0.6rem; display: flex; gap: 0.5rem; align-items: baseline; color: var(--muted); white-space: nowrap; }
+.stepper button[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+.step-num { font-family: var(--serif); font-weight: 600; }
+
+/* Controls */
+button, .button {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 0.55rem 1rem; cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left;
+}
+button:hover, .button:hover { border-color: var(--accent); }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent-ink); }
+button.big, .button.big { padding: 0.9rem 1.2rem; font-size: 1.05rem; width: 100%; }
+button .sub, .button .sub { font-size: 0.85rem; opacity: 0.85; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; display: inline; }
+button.link.danger { color: var(--danger); font-size: 0.9rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+input, textarea, select {
+  font: inherit; color: var(--ink); background: var(--surface); width: 100%;
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 0.55rem 0.7rem;
+}
+textarea { resize: vertical; }
+input.short { width: 10rem; }
+.field { display: flex; flex-direction: column; gap: 0.2rem; margin: 0 0 1.1rem; }
+.field label { font-weight: 600; }
+.row { display: flex; gap: 1rem; flex-wrap: wrap; }
+.grow { flex: 1 1 16rem; }
+
+/* Start */
+.title { font-size: 2.6rem; display: flex; flex-direction: column; margin-top: 2rem; }
+.title-for { font-size: 1.1rem; font-weight: 400; color: var(--muted); font-family: var(--sans); margin-top: 0.4rem; }
+.start-actions { display: grid; gap: 0.75rem; max-width: 28rem; margin-top: 2rem; }
+
+/* Reference */
+.choices { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.4rem; }
+.choice { display: grid; grid-template-columns: auto 1fr; column-gap: 0.75rem; align-items: baseline; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { width: auto; }
+.choice-source { grid-column: 2; color: var(--muted); font-size: 0.9rem; }
+.sources { margin-top: 1.5rem; }
+
+/* Level by level: the class table's progression, with the level numbers in the margin */
+.levels { list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.level { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; position: relative; padding-bottom: 2rem; }
+.level::before { content: ''; position: absolute; left: 2.2rem; top: 3.6rem; bottom: 0.5rem; width: 2px; background: var(--accent-soft); }
+.level:last-child::before { display: none; }
+.level-mark { margin: 0; display: flex; flex-direction: column; align-items: center; color: var(--accent-ink); }
+.level-word { font-family: var(--sans); font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.level-num { font-size: 2.6rem; line-height: 1; }
+.level-body { display: grid; gap: 0.9rem; align-content: start; padding-top: 0.3rem; justify-items: start; }
+.level-body > .hint { margin: 0.5rem 0 0; }
+.feature { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1rem 0.8rem; }
+.kept { font-size: 0.9rem; color: var(--accent-ink); background: var(--accent-soft); border-radius: var(--radius); padding: 0.4rem 0.6rem; }
+.additions dl { margin: 0; display: grid; gap: 0.6rem; }
+.additions dt { font-weight: 600; }
+.additions dd { margin: 0; color: var(--muted); }
+
+/* Export */
+.problems { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.problems ul { margin: 0 0 0.75rem; padding-left: 1.2rem; }
+.after { margin-top: 1.5rem; }
+.after ol { padding-left: 1.3rem; }
+.after li { margin-bottom: 0.4rem; }
+
+/* Back and next */
+.pager { display: flex; justify-content: space-between; gap: 1rem; max-width: 46rem; width: 100%; margin: 0 auto; padding: 0 1.25rem 2rem; }
+
+@media (max-width: 34rem) {
+  h1 { font-size: 1.6rem; }
+  .title { font-size: 2rem; }
+  .brand-work { display: none; }
+  .stepper ol { padding: 0 0.5rem; }
+  .stepper button { padding: 0.75rem 0.5rem 0.6rem; }
+  .level { grid-template-columns: 3rem 1fr; gap: 0.6rem; }
+  .level::before { left: 1.45rem; }
+  .level-num { font-size: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; }
+}

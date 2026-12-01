@@ -1,0 +1,143 @@
+// The official subclasses a builder can pick as a reference in step 2.
+// They come live from the sources the sheet itself uses: the SRD subclasses built into MPMB's sheet,
+// and MPMB's WotC content add-on. The code is only parsed, never run, and nothing is copied into this repository.
+import { parse } from 'acorn';
+import { simple } from 'acorn-walk';
+
+/** The sheet release the wizard reads, and the WotC content release that belongs to it. Same pairs as the tests. */
+export const OFFICIAL_SOURCES = {
+  sheet: {
+    label: "MPMB's Character Record Sheet v14.2.0",
+    page: 'https://github.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/tree/v14.2.0',
+    files: [
+      'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsClasses.js',
+      'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsSources.js',
+    ],
+  },
+  wotc: {
+    label: 'Imports for MPMB\'s Character Sheet v2.1.0 (WotC content)',
+    page: 'https://github.com/safety-orange/Imports-for-MPMB-s-Character-Sheet/tree/v2.1.0',
+    files: ['https://raw.githubusercontent.com/safety-orange/Imports-for-MPMB-s-Character-Sheet/v2.1.0/WotC%205e/all_WotC_5e_published.js'],
+  },
+} as const;
+
+export interface OfficialSubclass {
+  /** MPMB's key, e.g. "warlock-the hexblade". */
+  key: string;
+  className: string;
+  /** As the sheet names it, e.g. "the Hexblade". */
+  name: string;
+  /** Abbreviation of the book it comes from, e.g. "X". */
+  source: string;
+  /** Full name of that book, when known. */
+  sourceName?: string;
+  /** The subclass's own MPMB code, as text. Kept for examples later on; never run. */
+  code: string;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Node = any;
+
+const keyName = (k: Node): string | undefined => (k?.type === 'Identifier' ? k.name : typeof k?.value === 'string' ? k.value : undefined);
+const prop = (obj: Node, name: string): Node | undefined => obj?.properties?.find((p: Node) => keyName(p.key) === name)?.value;
+const literal = (n: Node): string | undefined => (n?.type === 'Literal' && typeof n.value === 'string' ? n.value : undefined);
+
+/** The first book in an MPMB source attribute, skipping the SRD when a book is also listed. */
+function firstSource(src: Node): string {
+  const books: string[] = (src?.elements ?? []).map((e: Node) => literal(e?.elements?.[0])).filter(Boolean);
+  return books.find((b) => b !== 'SRD') ?? books[0] ?? '';
+}
+
+function parseScript(code: string): Node {
+  return parse(code, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowReserved: true });
+}
+
+interface Collected {
+  subclasses: Map<string, OfficialSubclass>;
+  sources: Map<string, string>;
+}
+
+function collect(code: string, into: Collected): void {
+  const ast = parseScript(code);
+  const addSubclass = (key: string, className: string, obj: Node) => {
+    const name = literal(prop(obj, 'subname'));
+    if (!name || obj?.type !== 'ObjectExpression') return;
+    into.subclasses.set(key, { key, className, name, source: firstSource(prop(obj, 'source')), code: code.slice(obj.start, obj.end) });
+  };
+  const addSources = (obj: Node) => {
+    for (const p of obj?.properties ?? []) {
+      const abbr = keyName(p.key);
+      const name = literal(prop(p.value, 'name'));
+      if (abbr && name) into.sources.set(abbr, name);
+    }
+  };
+  simple(ast, {
+    // The sheet's own SRD content: var Base_ClassSubList = { "warlock-the fiend": {...} } and var Base_SourceList = {...}
+    VariableDeclarator(n: Node) {
+      if (n.id?.name === 'Base_ClassSubList') {
+        for (const p of n.init?.properties ?? []) {
+          const key = keyName(p.key);
+          if (key?.includes('-')) addSubclass(key, key.slice(0, key.indexOf('-')), p.value);
+        }
+      }
+      if (n.id?.name === 'Base_SourceList') addSources(n.init);
+    },
+    // Add-on content: AddSubClass("warlock", "the hexblade", {...})
+    CallExpression(n: Node) {
+      if (n.callee?.type !== 'Identifier' || n.callee.name !== 'AddSubClass') return;
+      const [cls, sub, obj] = n.arguments;
+      const className = literal(cls)?.toLowerCase();
+      const subKey = literal(sub)?.toLowerCase();
+      if (className && subKey) addSubclass(`${className}-${subKey}`, className, obj);
+    },
+    // SourceList["X"] = {...} or SourceList.X = {...}
+    AssignmentExpression(n: Node) {
+      const t = n.left;
+      if (t?.type !== 'MemberExpression' || t.object?.name !== 'SourceList') return;
+      const abbr = t.computed ? literal(t.property) : t.property?.name;
+      const name = literal(prop(n.right, 'name'));
+      if (abbr && name) into.sources.set(abbr, name);
+    },
+  });
+}
+
+/**
+ * Reads the official subclasses of a class from the sheet's and the add-on's code, without running it.
+ * Sorted by name; a later file overrides an earlier one with the same key, as in the sheet.
+ */
+const parsed = new WeakMap<string[], Collected>();
+
+export function officialSubclasses(scripts: string[], className: string): OfficialSubclass[] {
+  let all = parsed.get(scripts);
+  if (!all) {
+    all = { subclasses: new Map(), sources: new Map() };
+    for (const s of scripts) collect(s, all);
+    parsed.set(scripts, all);
+  }
+  const sources = all.sources;
+  const sortName = (s: string) => s.replace(/^the\s+/i, '').toLowerCase();
+  return [...all.subclasses.values()]
+    .filter((s) => s.className === className)
+    .map((s) => ({ ...s, sourceName: sources.get(s.source) }))
+    .sort((a, b) => sortName(a.name).localeCompare(sortName(b.name)));
+}
+
+let cache: Promise<string[]> | null = null;
+
+/** Downloads the sheet's and the add-on's code. Kept for the rest of the session; a failure can be retried. */
+export function loadOfficialScripts(fetchFn: typeof fetch = fetch): Promise<string[]> {
+  if (!cache) {
+    const urls = [...OFFICIAL_SOURCES.sheet.files, ...OFFICIAL_SOURCES.wotc.files];
+    cache = Promise.all(
+      urls.map(async (url) => {
+        const res = await fetchFn(url);
+        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+        return res.text();
+      }),
+    ).catch((e) => {
+      cache = null;
+      throw e;
+    });
+  }
+  return cache;
+}

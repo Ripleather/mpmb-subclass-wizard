@@ -3,8 +3,9 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const TOSOURCE = fs.readFileSync(new URL('./acrobat-js.js', import.meta.url), 'utf8');
+const TOSOURCE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'acrobat-js.js'), 'utf8') // a path, not a URL object: test environments such as jsdom replace the global URL;
 
 function anyStub() {
   return new Proxy(function () {}, {
