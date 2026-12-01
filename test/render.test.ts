@@ -328,3 +328,14 @@ describe('everything together', () => {
     expect(spell('hex').range).toBe('60 ft');
   });
 });
+
+describe('invocation menu grouping', () => {
+  it('groups each invocation under what it is specific to: a pact first, then this patron', () => {
+    const script = renderMpmbV13(testPatron);
+    const submenuOf = (name: string) => new RegExp(`AddWarlockInvocation\\("${name}[^"]*", \\{[^}]*?submenu : "([^"]+)"`).exec(script)?.[1];
+    expect(submenuOf('Test Bond')).toBe('[improves Pact of the Test]');
+    expect(submenuOf('Test Chain Link')).toBe('[improves Pact of the Chain]');
+    expect(submenuOf('Test Whisper')).toBe('[The Test Patron only]');
+    expect(submenuOf('Test Spark')).toBeUndefined();
+  });
+});
