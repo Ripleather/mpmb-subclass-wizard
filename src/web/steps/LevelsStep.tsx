@@ -4,6 +4,63 @@ import type { Texts } from '../i18n.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
+import { useState } from 'preact/hooks';
+import { CLASS_FRAMES as FRAMES } from '../../classes.js';
+import { parseRewrite, rewritePrompt, type RewriteAnswer } from '../../wizard/rewrite.js';
+import type { Platform } from '../platform.js';
+
+type AskState = { state: 'busy' } | { state: 'done'; answer: RewriteAnswer } | { state: 'failed' };
+
+/** Proof of step 5b: Claude rewrites the builder's text; the builder takes it over or not. */
+function ClaudeRewrite({ t, draft, feature, askClaude, onTake }: { t: Texts; draft: Draft; feature: Feature; askClaude: NonNullable<Platform['askClaude']>; onTake: (lines: string[]) => void }) {
+  const l = t.levels;
+  const [ask, setAsk] = useState<AskState | null>(null);
+  const text = feature.description.join('\n').trim();
+  const run = async () => {
+    setAsk({ state: 'busy' });
+    try {
+      const answer = parseRewrite(
+        await askClaude(rewritePrompt({ className: FRAMES[draft.className].name, subclassName: draft.name, level: feature.level, featureName: feature.name, text })),
+      );
+      setAsk(answer ? { state: 'done', answer } : { state: 'failed' });
+    } catch {
+      setAsk({ state: 'failed' });
+    }
+  };
+  return (
+    <div class="claude">
+      <button type="button" disabled={!text || ask?.state === 'busy'} onClick={run}>
+        {ask?.state === 'busy' ? l.claudeBusy : l.claudeAsk}
+      </button>
+      {ask?.state === 'failed' && (
+        <p class="error" role="alert">
+          {l.claudeFailed}
+        </p>
+      )}
+      {ask?.state === 'done' && (
+        <div class="claude-answer" role="status">
+          <p class="ref-title">{l.claudeLines}</p>
+          <p class="ref-text" lang="en">
+            {ask.answer.lines.join('\n')}
+          </p>
+          {ask.answer.questions.length > 0 && (
+            <>
+              <p class="ref-title">{l.claudeQuestions}</p>
+              <ul>
+                {ask.answer.questions.map((q, i) => (
+                  <li key={i}>{q}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" class="primary" onClick={() => { onTake(ask.answer.lines); setAsk(null); }}>
+            {l.claudeTake}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Parts of a feature this step does not edit yet; they stay in the design untouched. */
 function extras(f: Feature, t: Texts): string[] {
@@ -17,7 +74,7 @@ function extras(f: Feature, t: Texts): string[] {
   ];
 }
 
-export function LevelsStep({ t, draft, onChange, official, retry }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void }) {
+export function LevelsStep({ t, draft, onChange, official, retry, askClaude = null }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude'] }) {
   const l = t.levels;
   const levels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
   const reference = draft.reference && official.state === 'ready' ? official.list.find((s) => s.key === draft.reference!.key) : undefined;
@@ -45,7 +102,7 @@ export function LevelsStep({ t, draft, onChange, official, retry }: { t: Texts; 
   return (
     <section>
       <h1>{l.title}</h1>
-      <p class="lead">{l.lead}</p>
+      <p class="lead">{askClaude ? l.leadClaude : l.lead}</p>
       {draft.reference && official.state === 'loading' && <p class="hint" role="status">{l.refLoading}</p>}
       {draft.reference && official.state === 'failed' && (
         <p class="error" role="alert">
@@ -91,7 +148,7 @@ export function LevelsStep({ t, draft, onChange, official, retry }: { t: Texts; 
                       <Field label={l.featureName}>
                         {(id) => <input id={id} lang="en" value={f.name} onInput={(e) => update(index, { ...f, name: (e.currentTarget as HTMLInputElement).value })} />}
                       </Field>
-                      <Field label={l.text} hint={l.textHint}>
+                      <Field label={askClaude ? l.textClaude : l.text} hint={askClaude ? l.textClaudeHint : l.textHint}>
                         {(id, hintId) => (
                           <textarea
                             id={id}
@@ -103,6 +160,7 @@ export function LevelsStep({ t, draft, onChange, official, retry }: { t: Texts; 
                           />
                         )}
                       </Field>
+                      {askClaude && <ClaudeRewrite t={t} draft={draft} feature={f} askClaude={askClaude} onTake={(lines) => update(index, { ...f, description: lines })} />}
                       {kept.length > 0 && (
                         <p class="kept">
                           {l.keeps} {kept.join(', ')}

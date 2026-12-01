@@ -23,10 +23,13 @@ function memoryStorage(): Storage {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), clear: () => m.clear(), key: () => null, get length() { return m.size; } };
 }
 
-function setup(opts: { storage?: Storage; loadScripts?: () => Promise<string[]>; lang?: 'en' | 'nl' } = {}) {
-  const download = vi.fn<(name: string, content: string) => void>();
+type Saved = { savedAs: string } | { declined: true };
+function setup(opts: { storage?: Storage; loadScripts?: () => Promise<string[]>; lang?: 'en' | 'nl'; askClaude?: (p: string) => Promise<string>; inArtifact?: boolean; declineDownload?: boolean } = {}) {
+  const download = vi.fn(async (name: string, _content: string): Promise<Saved> => (opts.declineDownload ? { declined: true } : { savedAs: opts.inArtifact ? name.replace(/\.js$/, '.txt') : name }));
   const storage = opts.storage ?? memoryStorage();
-  const view = render(<App storage={storage} download={download} loadScripts={opts.loadScripts ?? (async () => officialScripts)} lang={opts.lang ?? 'en'} />);
+  const view = render(
+    <App storage={storage} download={download} loadScripts={opts.loadScripts ?? (async () => officialScripts)} lang={opts.lang ?? 'en'} askClaude={opts.askClaude ?? null} inArtifact={opts.inArtifact} />,
+  );
   return { download, storage, view };
 }
 
@@ -83,7 +86,7 @@ describe('the wizard', () => {
       features: [{ name: 'Coven Magic', level: 1, description: ['I learn the hex spell', 'It counts as a warlock spell for me'] }],
     });
     expect(back.ok && 'reference' in back.draft).toBe(false);
-    expect(screen.getByText('Type "The Coven Warlock 1" in the class field. The sheet shows Coven Magic.')).toBeTruthy();
+    expect(await screen.findByText('Type "The Coven Warlock 1" in the class field. The sheet shows Coven Magic.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Report a problem' }).getAttribute('href')).toMatch(/^https:\/\/github\.com\/Ripleather\/mpmb-subclass-wizard\/issues\/new\?/);
   });
 
@@ -123,6 +126,7 @@ describe('the wizard', () => {
 
     step('Export');
     click('Download Warlock - The Test Patron.js');
+    await screen.findByText(/Downloaded/);
     const [, content] = download.mock.calls[0];
     const back = openScript(content);
     if (!back.ok) throw new Error('could not reopen');
@@ -141,6 +145,64 @@ describe('the wizard', () => {
       expect([a.error, ...a.alerts, ...a.console].filter(Boolean), `level ${level}`).toEqual([]);
       for (const f of back.draft.features) expect(a.classFeatures.includes(f.name), `${f.name} at level ${level}`).toBe(f.level <= level);
     }
+  });
+
+  it('lets Claude write the sheet text from the builder\'s own words, and takes it over only on request', async () => {
+    const prompts: string[] = [];
+    const askClaude = async (p: string) => {
+      prompts.push(p);
+      return 'Here you go: {"lines": ["As a bonus action, I can curse one creature I can see within 30 ft", "The curse lasts 1 minute"], "questions": ["Hoe vaak mag je dit per rust?"]}';
+    };
+    setup({ askClaude, lang: 'nl' });
+    click(/Nieuwe subclass maken/);
+    type('Naam van de subclass', 'The Coven');
+    step('Per level');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Feature toevoegen' })[0]);
+    type('Naam van de feature', 'Coven Curse');
+    type('Beschrijving', 'Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
+    click('Laat Claude de sheettekst schrijven');
+    expect(await screen.findByText('Hoe vaak mag je dit per rust?')).toBeTruthy();
+    expect(prompts[0]).toContain('Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
+    expect(prompts[0]).toContain('Feature at level 1: Coven Curse');
+    // Nothing changes until the builder takes it over
+    expect((screen.getByLabelText('Beschrijving') as HTMLTextAreaElement).value).toBe('Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
+    click('Deze tekst overnemen');
+    expect((screen.getByLabelText('Beschrijving') as HTMLTextAreaElement).value).toBe('As a bonus action, I can curse one creature I can see within 30 ft\nThe curse lasts 1 minute');
+  });
+
+  it('says so when Claude gives no usable answer', async () => {
+    setup({ askClaude: async () => 'Sorry, I cannot help with that.' });
+    click(/Start a new subclass/);
+    step('Level by level');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add a feature' })[0]);
+    type('Description', 'some text');
+    click('Let Claude write the sheet text');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no usable answer/);
+  });
+
+  it('offers the Claude button only where Claude can be asked', () => {
+    setup();
+    click(/Start a new subclass/);
+    step('Level by level');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add a feature' })[0]);
+    expect(screen.queryByRole('button', { name: 'Let Claude write the sheet text' })).toBeNull();
+  });
+
+  it('saves as .txt inside Claude, reopens that file, and reports a cancelled download', async () => {
+    const { download } = setup({ inArtifact: true });
+    await openFile(renderMpmbV13(testPatron), 'Warlock - The Test Patron.txt');
+    await screen.findByDisplayValue('The Test Patron');
+    step('Export');
+    click('Download Warlock - The Test Patron.txt');
+    expect(download.mock.calls[0][0]).toBe('Warlock - The Test Patron.js');
+    expect(await screen.findByText(/Downloaded/)).toBeTruthy();
+    cleanup();
+    setup({ inArtifact: true, declineDownload: true });
+    await openFile(renderMpmbV13(testPatron), 'Warlock - The Test Patron.txt');
+    await screen.findByDisplayValue('The Test Patron');
+    step('Export');
+    click('Download Warlock - The Test Patron.txt');
+    expect(await screen.findByText(/download was cancelled/)).toBeTruthy();
   });
 
   it('refuses a file that was not made with the wizard', async () => {

@@ -106,6 +106,9 @@ input.short { width: 10rem; }
 .ref-level { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
 .ref-text { white-space: pre-line; margin: 0; font-size: 0.95rem; }
 .ref > .hint { margin: 0; }
+.claude { display: grid; gap: 0.6rem; justify-items: start; margin-bottom: 0.9rem; }
+.claude-answer { width: 100%; border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.75rem 1rem; background: var(--surface); display: grid; gap: 0.4rem; justify-items: start; }
+.claude-answer ul { margin: 0; padding-left: 1.2rem; }
 .additions dl { margin: 0; display: grid; gap: 0.6rem; }
 .additions dt { font-weight: 600; }
 .additions dd { margin: 0; color: var(--muted); }

@@ -1,5 +1,8 @@
 import { render } from 'preact';
 import { App } from './App.js';
+import { detectPlatform } from './platform.js';
 import './styles.css';
 
-render(<App />, document.getElementById('app')!);
+detectPlatform().then((platform) =>
+  render(<App loadScripts={platform.loadScripts} download={platform.download} askClaude={platform.askClaude} inArtifact={platform.inArtifact} />, document.getElementById('app')!),
+);

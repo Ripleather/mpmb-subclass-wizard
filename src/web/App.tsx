@@ -8,19 +8,28 @@ import { ReferenceStep } from './steps/ReferenceStep.js';
 import { LevelsStep } from './steps/LevelsStep.js';
 import { ExportStep } from './steps/ExportStep.js';
 import { downloadFile } from './download.js';
+import type { Platform } from './platform.js';
 import { useOfficial } from './useOfficial.js';
 
 export interface AppProps {
   /** Where work is saved between visits; the browser's localStorage by default. */
   storage?: Storage;
   loadScripts?: () => Promise<string[]>;
-  download?: (fileName: string, content: string) => void;
+  download?: Platform['download'];
+  /** Asks Claude on the viewer's own plan; absent outside a Claude artifact. */
+  askClaude?: Platform['askClaude'];
+  inArtifact?: boolean;
   lang?: Lang;
 }
 
+const browserDownload: Platform['download'] = async (fileName, content) => {
+  downloadFile(fileName, content);
+  return { savedAs: fileName };
+};
+
 type Work = { draft: Draft; step: StepNumber };
 
-export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = downloadFile, lang: initialLang }: AppProps) {
+export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = browserDownload, askClaude = null, inArtifact = false, lang: initialLang }: AppProps) {
   const [lang, setLang] = useState<Lang>(initialLang ?? detectLang());
   const [work, setWork] = useState<Work | null>(null);
   const { official, retry } = useOfficial(loadScripts);
@@ -79,8 +88,8 @@ export function App({ storage = globalThis.localStorage, loadScripts = loadOffic
       <main class="page">
         {step === 1 && <SketchStep t={t} draft={draft} onChange={setDraft} />}
         {step === 2 && <ReferenceStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
-        {step === 3 && <LevelsStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
-        {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} />}
+        {step === 3 && <LevelsStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} askClaude={askClaude} />}
+        {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} inArtifact={inArtifact} />}
       </main>
       <footer class="pager">
         {step > 1 ? (
@@ -139,7 +148,7 @@ function StartScreen({ t, storage, onOpen, langToggle }: { t: Texts; storage?: S
           <label class="button big">
             {t.open}
             <span class="sub">{t.openHint}</span>
-            <input ref={fileInput} type="file" accept=".js,text/javascript" class="visually-hidden" onChange={(e) => openFile((e.currentTarget as HTMLInputElement).files?.[0])} />
+            <input ref={fileInput} type="file" accept=".js,.txt,text/javascript,text/plain" class="visually-hidden" onChange={(e) => openFile((e.currentTarget as HTMLInputElement).files?.[0])} />
           </label>
         </div>
         {error && (
