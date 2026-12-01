@@ -50,7 +50,8 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
       const store = { value: FIELD_DEFAULTS[name] ?? '', defaultValue: FIELD_DEFAULTS[name] ?? '', type: 'text', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: 0, rect: [0, 0, 0, 0] };
       fields.set(name, new Proxy(store, {
         get: (t, p) => (p in t ? t[p] : p === Symbol.toPrimitive ? undefined : anyStub()),
-        set: (t, p, v) => { t[p] = v; return true; },
+        // Acrobat stores line breaks in a text field's value as "\r"; MPMB relies on that when it replaces text
+        set: (t, p, v) => { t[p] = p === 'value' && typeof v === 'string' ? v.replace(/\r\n|\n/g, '\r') : v; return true; },
       }));
     }
     return fields.get(name);

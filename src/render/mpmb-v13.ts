@@ -194,8 +194,12 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
   const keys = featureKeys(design);
 
   const features = design.features
-    .map((f, i) =>
-      [
+    .map((f, i) => {
+      const choiceNames = (f.choices ?? []).map((c) => c.name);
+      const howToChoose = choiceNames.length
+        ? [`Choose ${choiceNames.slice(0, -1).join(', ')} or ${choiceNames[choiceNames.length - 1]} using the "Choose Feature" button above`]
+        : [];
+      const lines = [
         `\t\t${str(keys[i])} : {`,
         `\t\t\tname : ${str(f.name)},`,
         `\t\t\tsource : [[${str(src)}, 0]],`,
@@ -204,12 +208,24 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
         ...codeLines(f.code, '\t\t\t'),
+        ...(choiceNames.length ? [`\t\t\tchoices : [${choiceNames.map(str).join(', ')}],`] : []),
+        ...(f.choices ?? []).flatMap((c) => [
+          `\t\t\t${str(c.name.toLowerCase())} : {`,
+          `\t\t\t\tname : ${str(c.name)},`,
+          ...spellcastingBonusLines(c.name, c.spells, '\t\t\t\t'),
+          ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
+          ...mechanicsLines(c.mechanics, '\t\t\t\t'),
+          ...codeLines(c.code, '\t\t\t\t'),
+          ...descLines(c.description, '\t\t\t\t'),
+          `\t\t\t},`,
+        ]),
         `\t\t\tdescription : desc([`,
-        f.description.map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
+        [...f.description, ...howToChoose].map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
         `\t\t\t])`,
         `\t\t}`,
-      ].join('\n'),
-    )
+      ];
+      return lines.join('\n');
+    })
     .join(',\n');
 
   const lines = [

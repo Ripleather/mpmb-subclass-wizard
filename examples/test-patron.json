@@ -61,7 +61,43 @@
       "name": "Second Test Gift",
       "level": 1,
       "description": [
-        "A second feature at level 1, to test feature keys"
+        "A second feature at level 1, to test feature keys and choices"
+      ],
+      "choices": [
+        {
+          "name": "Dawn",
+          "description": [
+            "The dawn path: I gain proficiency in Persuasion"
+          ],
+          "mechanics": {
+            "skills": [
+              "Persuasion"
+            ]
+          }
+        },
+        {
+          "name": "Dusk",
+          "description": [
+            "The dusk path: I can cast Light at will"
+          ],
+          "spells": [
+            {
+              "spell": "Light",
+              "frequency": "at will"
+            }
+          ]
+        },
+        {
+          "name": "Night",
+          "description": [
+            "The night path: I have resistance to cold damage"
+          ],
+          "mechanics": {
+            "resistances": [
+              "Cold"
+            ]
+          }
+        }
       ]
     },
     {

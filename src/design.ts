@@ -127,6 +127,16 @@ export const SpellChangeSchema = z
   })
   .refine((c) => c.time || c.range || c.duration || c.components || c.save || c.description, 'a spell change changes at least one of time, range, duration, components, save or description');
 
+/** One option of a feature the player chooses from, like a fighting style or a totem spirit. */
+export const FeatureChoiceSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.array(z.string().trim().min(1)).min(1),
+  spells: z.array(SpellGrantSchema).optional(),
+  spellChanges: z.array(SpellChangeSchema).optional(),
+  mechanics: MechanicsSchema,
+  code: CustomCodeSchema,
+});
+
 /** The design of a subclass, as the wizard collects it. This is also what gets embedded in the exported .js file. */
 export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
@@ -136,6 +146,8 @@ export const FeatureSchema = z.object({
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
+  /** Options the player chooses one of, with the "Choose Feature" button. */
+  choices: z.array(FeatureChoiceSchema).min(2).optional(),
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
@@ -214,6 +226,12 @@ export const SubclassDesignSchema = z
           message: `"${pact}" is neither a pact of this subclass nor an official pact (${OFFICIAL_PACTS.join(', ')})`,
         });
       }
+    });
+    d.features.forEach((f, i) => {
+      const names = (f.choices ?? []).map((c) => c.name.toLowerCase());
+      names.forEach((n, j) => {
+        if (names.indexOf(n) !== j) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'choices', j, 'name'], message: `choice "${n}" appears twice in ${f.name}` });
+      });
     });
     const spellNames = (d.newSpells ?? []).map((s) => s.name.toLowerCase());
     spellNames.forEach((n, i) => {
