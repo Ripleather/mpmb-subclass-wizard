@@ -161,6 +161,31 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
       for (const [name, f] of fields) if (f.value !== '' && f.value !== undefined && f.value !== null) out[name] = f.value;
       return out;
     },
+    /**
+     * Enters an attack (a weapon, cantrip or spell) in the first attack row, as a player does, and returns what
+     * the sheet shows: description, damage, to hit (or DC for save-based attacks).
+     */
+    attack(name) {
+      ctx.__atk = name;
+      let error = null;
+      try {
+        run('Value("Attack.1.Weapon Selection", __atk); ApplyWeapon(__atk, "Attack.1.Weapon Selection"); CalcAttackDmgHit("Attack.1.Weapon Selection");');
+      } catch (e) { error = String(e); }
+      return {
+        error, alerts: takeAlerts(), console: takeConsole(),
+        description: String(field('Attack.1.Description').value),
+        damage: String(field('Attack.1.Damage').value),
+        toHit: String(field('Attack.1.To Hit').value),
+      };
+    },
+    /**
+     * A spell as it goes onto the spell sheet for a caster, with all changes applied. Like the sheet's spell sheet
+     * dialog, this allows spell-changing code (calcChanges.spellAdd) unless the player turned that off.
+     */
+    spell(key, caster = 'warlock') {
+      ctx.__sp = key; ctx.__caster = caster;
+      return JSON.parse(run('(function () { if (CurrentCasters.allowSpellAdd === undefined) CurrentCasters.allowSpellAdd = true; return JSON.stringify(GetSpellObject(__sp, __caster)); })()'));
+    },
     /** The character's proficiencies, resistances, senses and the like, as the sheet tracks them (CurrentProfs). */
     profs() {
       return JSON.parse(run('JSON.stringify(CurrentProfs)'));

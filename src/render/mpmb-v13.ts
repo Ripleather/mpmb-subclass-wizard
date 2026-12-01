@@ -1,4 +1,4 @@
-import { ABILITY_NAMES, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { ABILITY_NAMES, CODE_HOOKS, type CodeHookName, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -145,6 +145,20 @@ function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   return out;
 }
 
+type CustomCode = NonNullable<SubclassDesign['features'][number]['code']>;
+
+/** Custom code as MPMB calcChanges: each hook a function with the parameters MPMB passes, plus its explanation. */
+function codeLines(c: CustomCode | undefined, indent: string): string[] {
+  if (!c) return [];
+  const hooks = (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => c[h]);
+  if (!hooks.length) return [];
+  const body = hooks.map((h) => {
+    const code = c[h]!.code.split('\n').map((l) => `${indent}\t\t\t${l}`).join('\n');
+    return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(c[h]!.explanation)}`, `${indent}\t]`].join('\n');
+  });
+  return [`${indent}calcChanges : {`, body.join(',\n'), `${indent}},`];
+}
+
 type NewSpell = NonNullable<SubclassDesign['newSpells']>[number];
 
 function newSpellLines(s: NewSpell, src: string): string[] {
@@ -189,6 +203,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...spellcastingBonusLines(f.name, f.spells, '\t\t\t'),
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
+        ...codeLines(f.code, '\t\t\t'),
         `\t\t\tdescription : desc([`,
         f.description.map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
         `\t\t\t])`,
@@ -235,6 +250,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
       `\tname : ${str(pact.name)},`,
       `\tsource : [[${str(src)}, 0]],`,
       ...mechanicsLines(pact.mechanics, '\t'),
+      ...codeLines(pact.code, '\t'),
       ...descLines(pact.description, '\t'),
       `});`,
       ``,
@@ -251,6 +267,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...spellcastingBonusLines(inv.name, inv.spells, '\t'),
         ...spellChangesLines(inv.spellChanges, '\t'),
         ...mechanicsLines(inv.mechanics, '\t'),
+        ...codeLines(inv.code, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,
         ``,

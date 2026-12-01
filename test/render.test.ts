@@ -191,7 +191,7 @@ describe('generated spell grants', () => {
 });
 
 describe('generated new and changed spells', () => {
-  const spell = (sim: any, key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+  const spell = (sim: any, key: string) => sim.spell(key);
   const warlockList = (sim: any, level: number) => JSON.parse(sim.evaluate(`JSON.stringify(CreateSpellList({ "class" : "warlock", level : [${level}, ${level}] }))`)) as string[];
 
   it('adds new spells without overwriting an existing spell', () => {
@@ -263,7 +263,7 @@ describe('the WotC content in the simulation', () => {
 });
 
 describe('a PHB spell changed by a feature', () => {
-  const spell = (sim: any, key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+  const spell = (sim: any, key: string) => sim.spell(key);
 
   it('changes Hex from the feature\'s level on, and explains the change', () => {
     const { sim } = imported(testPatron);
@@ -286,7 +286,7 @@ describe('everything together', () => {
     const { sim, result } = imported(testPatron);
     expect(result).toEqual({ ok: true, alerts: [], console: [] });
     const clean = (r: any, what: string) => expect([r.error, ...r.alerts, ...r.console].filter(Boolean), what).toEqual([]);
-    const spell = (key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+    const spell = (key: string) => sim.spell(key);
     const menu = (feature: string, name: string) => {
       const m = sim.classFeatureMenu('warlock', feature);
       clean(m, `${feature} menu`);
@@ -327,6 +327,11 @@ describe('everything together', () => {
     expect(spell('misty step').time).toBe('1 rea');
     expect(spell('eldritch blast').range).toBe('300 ft');
     expect(spell('hex').range).toBe('60 ft');
+    expect(spell('fly').description).toContain('+10 ft (Test Mastery)');
+    const eb = sim.attack('Eldritch Blast');
+    clean(eb, 'Eldritch Blast attack');
+    expect(eb.description).toContain('Target glows (Test Gift)');
+    expect(eb.damage).toMatch(/\+2$/);
 
     const owners = [...testPatron.features, ...(testPatron.pacts ?? []), ...(testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')];
     for (const o of owners.filter((x) => x.mechanics)) {
@@ -387,5 +392,62 @@ describe('generated feature mechanics', () => {
       const after = mechanicsOnSheet(sim, inv.name, inv.mechanics!);
       expect(after, `${inv.name} after`).toEqual(all(after, true));
     }
+  });
+});
+
+describe('generated custom code', () => {
+  const choose = (sim: any, feature: string, name: string) => {
+    const e = sim.classFeatureMenu('warlock', feature).entries.find((x: any) => x.name.startsWith(name));
+    const r = sim.chooseClassFeatureOption(e.selection);
+    expect([r.error, ...r.alerts, ...r.console].filter(Boolean)).toEqual([]);
+  };
+  const clean = (r: any) => expect([r.error, ...r.alerts, ...r.console].filter(Boolean)).toEqual([]);
+
+  it('changes what an attack shows (atkAdd) from the feature\'s level on', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 1');
+    const eb = sim.attack('Eldritch Blast');
+    clean(eb);
+    expect(eb.description).toContain('Target glows (Test Gift)');
+  });
+
+  it('changes how an attack is calculated (atkCalc) once the invocation is chosen', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    const before = sim.attack('Eldritch Blast');
+    clean(before);
+    expect(before.damage).not.toMatch(/\+2$/);
+    choose(sim, 'eldritch invocations', 'Test Spark');
+    const after = sim.attack('Eldritch Blast');
+    clean(after);
+    expect(after.damage).toBe(`${before.damage}+2`);
+  });
+
+  it('adds to spell save DCs (spellCalc) from the feature\'s level on, and stops below it', () => {
+    const { sim } = imported(testPatron);
+    const dc = (level: number) => {
+      sim.applyClass(`Test Patron Warlock ${level}`);
+      const r = sim.attack('Poison Spray');
+      clean(r);
+      return Number(r.toHit);
+    };
+    const at5 = dc(5);
+    expect(dc(6)).toBe(at5 + 1);
+    expect(dc(5)).toBe(at5);
+  });
+
+  it('changes a spell on the spell sheet (spellAdd) from the feature\'s level on, and stops below it', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 13');
+    expect(sim.spell('fly').description).not.toContain('Test Mastery');
+    sim.applyClass('Test Patron Warlock 14');
+    expect(sim.spell('fly').description).toContain('+10 ft (Test Mastery)');
+    sim.applyClass('Test Patron Warlock 13');
+    expect(sim.spell('fly').description).not.toContain('Test Mastery');
+  });
+
+  it('rejects code that is not valid JavaScript before it ever reaches the sheet', () => {
+    const bad = { ...testPatron, features: [{ name: 'X', level: 1, description: ['y'], code: { atkCalc: { code: 'if (v.isSpell { output.extraDmg += 1; }', explanation: 'z' } } }] };
+    expect(() => SubclassDesignSchema.parse(bad)).toThrow(/not valid JavaScript/);
   });
 });
