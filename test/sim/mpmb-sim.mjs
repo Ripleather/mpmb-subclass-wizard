@@ -102,6 +102,40 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
         classFeatures: String(field('Class Features').value),
       };
     },
+    /**
+     * Chooses an option from the sheet's class features menu, as a player does,
+     * e.g. ["warlock", "pact boon", "pact of the chain"] or ["warlock", "eldritch invocations", "agonizing blast", "extra"].
+     */
+    chooseClassFeatureOption(selection) {
+      ctx.__sel = selection.map((x) => String(x).toLowerCase()); // the sheet's getMenu() returns menu choices in lower case
+      let error = null;
+      try { run('ClassFeatureOptions(__sel);'); } catch (e) { error = String(e); }
+      return { error, alerts: takeAlerts(), console: takeConsole(), classFeatures: String(field('Class Features').value), extraNotes: String(field('Extra.Notes').value) };
+    },
+    /**
+     * Builds the class features menu the way the sheet does when a player opens it, and returns the entries
+     * of one feature, e.g. ("warlock", "eldritch invocations"), as { name, enabled, selection }.
+     * A disabled entry fails its prerequisites; `selection` can be passed to chooseClassFeatureOption.
+     */
+    classFeatureMenu(classKey, featureKey) {
+      let error = null;
+      try { run('MakeClassMenu();'); } catch (e) { error = String(e); }
+      const menu = JSON.parse(run('JSON.stringify(Menus.classfeatures || [])'));
+      const prefix = `${classKey}#${featureKey}#`.toLowerCase();
+      const entries = [];
+      const walk = (items) => {
+        for (const it of items || []) {
+          if (it.oSubMenu) walk(it.oSubMenu);
+          else if (typeof it.cReturn === 'string' && it.cReturn.toLowerCase().startsWith(prefix)) {
+            entries.push({ name: String(it.cName).split('\t')[0], enabled: it.bEnabled !== false, selection: it.cReturn.split('#') });
+          }
+        }
+      };
+      walk(menu);
+      return { error, alerts: takeAlerts(), console: takeConsole(), entries };
+    },
+    /** Runs code inside the sheet; for diagnostics. */
+    evaluate(code) { return run(code); },
     get ClassList() { return ctx.ClassList; },
     get ClassSubList() { return ctx.ClassSubList; },
     get SpellsList() { return ctx.SpellsList; },

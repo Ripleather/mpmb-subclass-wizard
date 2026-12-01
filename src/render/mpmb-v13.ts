@@ -1,4 +1,4 @@
-import { SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { OFFICIAL_PACTS, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -44,6 +44,46 @@ export function readDesign(script: string): SubclassDesign | null {
   if (end === -1) return null;
   return SubclassDesignSchema.parse(JSON.parse(script.slice(from, end)));
 }
+
+type Invocation = NonNullable<SubclassDesign['invocations']>[number];
+
+/** The pact name as the design wrote it, with an official pact's own capitalisation. */
+function pactLabel(pact: string): string {
+  return OFFICIAL_PACTS.find((p) => p.toLowerCase() === pact.toLowerCase()) ?? pact;
+}
+
+/** The invocation as it appears in the sheet's menu, with its prerequisites in the official style. */
+function invocationMenuName(inv: Invocation, design: SubclassDesign): string {
+  const p = inv.prerequisites ?? {};
+  const parts = [
+    ...(p.level ? [`level ${p.level} warlock`] : []),
+    ...(p.pact ? [pactLabel(p.pact)] : []),
+    ...(p.thisPatronOnly ? [`${design.name} patron`] : []),
+  ];
+  return parts.length ? `${inv.name} (prereq: ${parts.join(', ')})` : inv.name;
+}
+
+/** The submenu that groups the invocation in the sheet's menu, following the official grouping. */
+function invocationSubmenu(inv: Invocation, design: SubclassDesign): string | null {
+  const p = inv.prerequisites ?? {};
+  if (p.pact) return `[improves ${pactLabel(p.pact)}]`;
+  if (p.thisPatronOnly) return `[${design.name} patron]`;
+  if (p.level) return `[warlock level ${String(p.level).padStart(2, ' ')}+]`;
+  return null;
+}
+
+/** The prerequisite check MPMB runs when it builds the menu; a false result greys the invocation out. */
+function invocationPrereqeval(inv: Invocation, design: SubclassDesign): string | null {
+  const p = inv.prerequisites ?? {};
+  const checks = [
+    ...(p.level ? [`classes.known.warlock.level >= ${p.level}`] : []),
+    ...(p.pact ? [`GetFeatureChoice("class", "warlock", "pact boon").indexOf(${str(p.pact.toLowerCase())}) !== -1`] : []),
+    ...(p.thisPatronOnly ? [`classes.known.warlock.subclass === ${str(`${design.className}-${design.name.toLowerCase()}`)}`] : []),
+  ];
+  return checks.length ? `function (v) { return ${checks.join(' && ')}; }` : null;
+}
+
+const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
 /** Renders a subclass design to an MPMB v13 add-on script (2014 rules). */
 export function renderMpmbV13(input: SubclassDesign, today = new Date()): string {
@@ -100,6 +140,28 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
     `\t}`,
     `});`,
     ``,
+    ...(design.pacts ?? []).flatMap((pact) => [
+      `AddWarlockPactBoon(${str(pact.name)}, {`,
+      `\tname : ${str(pact.name)},`,
+      `\tsource : [[${str(src)}, 0]],`,
+      ...descLines(pact.description, '\t'),
+      `});`,
+      ``,
+    ]),
+    ...(design.invocations ?? []).flatMap((inv) => {
+      const submenu = invocationSubmenu(inv, design);
+      const prereq = invocationPrereqeval(inv, design);
+      return [
+        `AddWarlockInvocation(${str(invocationMenuName(inv, design))}, {`,
+        `\tname : ${str(inv.name)},`,
+        `\tsource : [[${str(src)}, 0]],`,
+        ...(submenu ? [`\tsubmenu : ${str(submenu)},`] : []),
+        ...(prereq ? [`\tprereqeval : ${prereq},`] : []),
+        ...descLines(inv.description, '\t'),
+        `});`,
+        ``,
+      ];
+    }),
   ];
   return lines.join('\n');
 }

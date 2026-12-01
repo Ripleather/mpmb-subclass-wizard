@@ -79,3 +79,74 @@ describe('design validation', () => {
     expect(() => SubclassDesignSchema.parse(bad)).toThrow(/10 spells/);
   });
 });
+
+describe('generated pacts and invocations', () => {
+  const menu = (sim: any, feature: string) => {
+    const m = sim.classFeatureMenu('warlock', feature);
+    expect(m.error).toBeNull();
+    expect(m.console).toEqual([]);
+    return m.entries as { name: string; enabled: boolean; selection: string[] }[];
+  };
+  const entry = (sim: any, feature: string, name: string) => {
+    const e = menu(sim, feature).find((x) => x.name.startsWith(name));
+    expect(e, `${name} in the ${feature} menu`).toBeTruthy();
+    return e!;
+  };
+  const choose = (sim: any, e: { selection: string[] }) => {
+    const r = sim.chooseClassFeatureOption(e.selection);
+    expect(r.error).toBeNull();
+    expect(r.alerts).toEqual([]);
+    expect(r.console).toEqual([]);
+    return r;
+  };
+
+  it('adds the new pact to the Pact Boon choices, and choosing it puts it on the sheet', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 3');
+    const r = choose(sim, entry(sim, 'pact boon', 'Pact of the Test'));
+    expect(r.classFeatures).toContain('Pact of the Test');
+  });
+
+  it('greys out an invocation until both its level and its pact are met', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(entry(sim, 'eldritch invocations', 'Test Bond').enabled, 'level 5 without the pact').toBe(false);
+    choose(sim, entry(sim, 'pact boon', 'Pact of the Test'));
+    expect(entry(sim, 'eldritch invocations', 'Test Bond').enabled, 'level 5 with the pact').toBe(true);
+    sim.applyClass('Test Patron Warlock 4');
+    expect(entry(sim, 'eldritch invocations', 'Test Bond').enabled, 'level 4 with the pact').toBe(false);
+  });
+
+  it('offers a patron-only invocation to this subclass and to no other', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Fiend Warlock 5');
+    expect(entry(sim, 'eldritch invocations', 'Test Whisper').enabled, 'the Fiend').toBe(false);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(entry(sim, 'eldritch invocations', 'Test Whisper').enabled, 'The Test Patron').toBe(true);
+  });
+
+  it('checks an official pact as a prerequisite', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Fiend Warlock 3');
+    expect(entry(sim, 'eldritch invocations', 'Test Chain Link').enabled).toBe(false);
+    choose(sim, entry(sim, 'pact boon', 'Pact of the Chain'));
+    expect(entry(sim, 'eldritch invocations', 'Test Chain Link').enabled).toBe(true);
+  });
+
+  it('puts each chosen invocation on the sheet without errors', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 20');
+    choose(sim, entry(sim, 'pact boon', 'Pact of the Test'));
+    for (const inv of testPatron.invocations ?? []) {
+      if (inv.prerequisites?.pact === 'Pact of the Chain') continue; // needs a different pact
+      const e = entry(sim, 'eldritch invocations', inv.name);
+      expect(e.enabled, inv.name).toBe(true);
+      expect(choose(sim, e).extraNotes).toContain(inv.name);
+    }
+  });
+
+  it('rejects an invocation that requires a pact nobody defines', () => {
+    const bad = { ...testPatron, invocations: [{ name: 'X', description: ['y'], prerequisites: { pact: 'Pact of the Nothing' } }] };
+    expect(() => SubclassDesignSchema.parse(bad)).toThrow(/Pact of the Nothing/);
+  });
+});
