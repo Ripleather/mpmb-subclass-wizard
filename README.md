@@ -4,8 +4,19 @@ An open-source wizard that turns a homebrew D&D 5e subclass into an add-on scrip
 [MPMB's Character Record Sheet](https://flapkan.com/mpmb/charsheets). The goal: a `.js` file
 that works 100% when imported into the sheet, made by people who design subclasses but don't write code.
 
-Status: step 3 of the build. The generator turns a subclass design (JSON) into an MPMB script for the
-2014 rules, tested against sheet versions v13.2.3 and v14.2.0. There is no wizard interface yet.
+Status: step 5a of the build. The generator turns a subclass design into an MPMB script for the 2014 rules,
+tested against sheet versions v13.2.3 and v14.2.0. The wizard has its four steps (sketch, reference,
+level by level, export), saves work in the browser, and reopens files it exported. Writing features in your
+own words, with Claude turning them into mechanics, comes next.
+
+## The wizard
+
+1. **Sketch:** name, concept and theme (in any language; never on the sheet), and the source the sheet lists.
+2. **Reference:** pick an official subclass of any class, or none (balance is judged across classes). The list is read live from the sheet's own
+   code and MPMB's WotC content add-on; the wizard only parses that code and never runs it.
+3. **Level by level:** the features at each subclass level, with the English text for the sheet. Parts made
+   elsewhere (spells, mechanics, choices, custom code, pacts, invocations) are kept as they are.
+4. **Export:** one `.js` file for the sheet. It also holds the design, so the wizard can open it again.
 
 ## How "it works" is checked
 
@@ -34,7 +45,8 @@ The test subclass in `examples/` passed this check in the v14 sheet, levels 1 to
 ```sh
 npm install
 npm run fetch-mpmb     # downloads MPMB's code into .cache/ (GPL-3.0, not committed here)
-npm run check          # typecheck + tests
+npm run check          # typecheck + tests + build
+npm run dev            # the wizard on http://localhost:5173
 npm run generate -- examples/test-patron.json out
 ```
 

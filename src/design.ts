@@ -187,6 +187,10 @@ export const SubclassDesignSchema = z
     edition: z.literal('2014'),
     className: z.enum(['warlock']),
     name: z.string().trim().min(1),
+    /** Step 1 of the wizard: concept and theme, in the builder's own language. Never put on the sheet. */
+    concept: z.string().trim().optional(),
+    /** Step 2 of the wizard: the official subclass the builder chose as a reference. Absent when skipped. */
+    reference: z.object({ key: z.string().trim().min(1), name: z.string().trim().min(1) }).optional(),
     source: z.object({
       name: z.string().trim().min(1),
       abbreviation: z.string().trim().regex(/^[A-Za-z0-9:]{1,12}$/, 'letters, digits or ":" only, at most 12'),

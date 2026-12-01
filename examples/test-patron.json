@@ -3,6 +3,11 @@
   "edition": "2014",
   "className": "warlock",
   "name": "The Test Patron",
+  "concept": "Een testpatroon voor de generator: elke bouwstap voegt iets toe. Test ook tekens als */ en \"aanhalingstekens\".",
+  "reference": {
+    "key": "warlock-the hexblade",
+    "name": "the Hexblade"
+  },
   "source": {
     "name": "Subclass Wizard Test",
     "abbreviation": "SWT"
