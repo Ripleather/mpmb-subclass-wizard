@@ -3,7 +3,7 @@ import fs from 'node:fs';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
 import { readDesign, renderMpmbV13 } from '../src/render/mpmb-v13.js';
-import { SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
+import { SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES } from '../src/classes.js';
 
 const mpmbDir = process.env.MPMB_DIR!;
@@ -163,15 +163,19 @@ describe('generated spell grants', () => {
 
   it('adds a feature\'s spells from the feature\'s level on, marked with how often they can be cast', () => {
     const { sim } = imported(testPatron);
-    sim.applyClass('Test Patron Warlock 5');
-    expect(grants(sim).map((g) => g.selection[0]).sort()).toEqual(['detect magic']);
-    expect(grants(sim)[0].firstCol).toBe('atwill');
-    const r = sim.applyClass('Test Patron Warlock 6');
-    expect(r.console).toEqual([]);
-    const byName = Object.fromEntries(grants(sim).map((g) => [g.selection[0], g.firstCol]));
-    expect(byName).toEqual({ 'detect magic': 'atwill', 'misty step': 'oncelr', shield: 'markedbox' });
-    sim.applyClass('Test Patron Warlock 5');
-    expect(grants(sim).map((g) => g.selection[0])).toEqual(['detect magic']);
+    const expected = (level: number) =>
+      Object.fromEntries(
+        testPatron.features
+          .filter((f) => f.level <= level)
+          .flatMap((f) => f.spells ?? [])
+          .map((g) => [g.spell.toLowerCase(), SPELL_FREQUENCIES[g.frequency] ?? undefined]),
+      );
+    for (const level of [5, 6, 5]) {
+      const r = sim.applyClass(`Test Patron Warlock ${level}`);
+      expect(r.console).toEqual([]);
+      expect(Object.fromEntries(grants(sim).map((g) => [g.selection[0], g.firstCol])), `level ${level}`).toEqual(expected(level));
+    }
+    expect(Object.keys(expected(6)).length).toBeGreaterThan(Object.keys(expected(5)).length);
   });
 
   it('adds an invocation\'s spell once the invocation is chosen', () => {
@@ -181,5 +185,66 @@ describe('generated spell grants', () => {
     const r = sim.chooseClassFeatureOption(spark.selection);
     expect(r.console).toEqual([]);
     expect(grants(sim).find((g) => g.selection[0] === 'levitate')?.firstCol).toBe('oncesr');
+  });
+});
+
+describe('generated new and changed spells', () => {
+  const spell = (sim: any, key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+  const warlockList = (sim: any, level: number) => JSON.parse(sim.evaluate(`JSON.stringify(CreateSpellList({ "class" : "warlock", level : [${level}, ${level}] }))`)) as string[];
+
+  it('adds new spells without overwriting an existing spell', () => {
+    const fresh = createMpmbSim({ mpmbDir });
+    for (const s of testPatron.newSpells ?? []) expect(fresh.SpellsList[s.name.toLowerCase()], `${s.name} is new`).toBeUndefined();
+    const { sim } = imported(testPatron);
+    expect(sim.SpellsList['test bolt'].name).toBe('Test Bolt');
+    expect(sim.SpellsList['test bolt'].source).toEqual([['SWT', 0]]);
+  });
+
+  it('puts a new spell on the spell lists of the classes the designer chose, and only there', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(warlockList(sim, 1)).toContain('test bolt');
+    expect(warlockList(sim, 0)).not.toContain('test ward light');
+  });
+
+  it('shows a new spell on the sheet with the fields the designer set', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    const s = spell(sim, 'test bolt');
+    expect([s.level, s.school, s.time, s.range, s.components, s.duration, s.save]).toEqual([1, 'Evoc', '1 a', '60 ft', 'V,S', 'Instantaneous', 'Dex']);
+    expect(s.description).toBe('1 crea 3d6+1d6/SL Force dmg; save halves');
+  });
+
+  it('grants a new spell like any other spell', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 1');
+    const bonus = Object.values(sim.bonusSpells('warlock')).flat() as any[];
+    expect(bonus.find((b) => b.selection[0] === 'test ward light')?.firstCol).toBe('atwill');
+  });
+
+  it('changes an existing spell from the feature\'s level on, and explains the change', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(spell(sim, 'misty step').time).toBe('1 bns');
+    expect(sim.applyClass('Test Patron Warlock 6').console).toEqual([]);
+    const s = spell(sim, 'misty step');
+    expect(s.time).toBe('1 rea');
+    expect(Object.values(s.changesObj).join()).toContain('as a reaction when a creature I can see hits me');
+    sim.applyClass('Test Patron Warlock 5');
+    expect(spell(sim, 'misty step').time).toBe('1 bns');
+  });
+
+  it('changes an existing spell once an invocation is chosen', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(spell(sim, 'eldritch blast').range).toBe('120 ft');
+    const spark = sim.classFeatureMenu('warlock', 'eldritch invocations').entries.find((e: any) => e.name.startsWith('Test Spark'));
+    expect(sim.chooseClassFeatureOption(spark.selection).console).toEqual([]);
+    expect(spell(sim, 'eldritch blast').range).toBe('300 ft');
+  });
+
+  it('rejects a spell change that changes nothing', () => {
+    const bad = { ...testPatron, features: [{ name: 'X', level: 1, description: ['y'], spellChanges: [{ spell: 'shield', changes: 'nothing' }] }] };
+    expect(() => SubclassDesignSchema.parse(bad)).toThrow(/at least one of/);
   });
 });
