@@ -9,7 +9,7 @@
   },
   "expandedSpells": [
     "faerie fire",
-    "sleep",
+    "hex",
     "blur",
     "darkness",
     "blink",
@@ -73,7 +73,16 @@
       "name": "Test Step",
       "level": 10,
       "description": [
-        "A level 10 test feature"
+        "A level 10 test feature",
+        "My Hex can also bless a willing creature"
+      ],
+      "spellChanges": [
+        {
+          "spell": "Hex",
+          "range": "60 ft",
+          "description": "Curse: +1d6 Necrotic dmg, dis. on chosen ability checks; or bless: +1d4 to chosen ability checks",
+          "changes": "My Hex can bless a willing creature instead of cursing it"
+        }
       ]
     },
     {

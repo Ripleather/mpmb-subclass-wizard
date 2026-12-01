@@ -9,8 +9,9 @@ import { CLASS_FRAMES } from '../src/classes.js';
 const mpmbDir = process.env.MPMB_DIR!;
 const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../examples/test-patron.json', import.meta.url), 'utf8'));
 
+// Generated content is always tested with MPMB's WotC content loaded (PHB, XGtE, TCoE, ...), as players use the sheet.
 function imported(design: SubclassDesign) {
-  const sim = createMpmbSim({ mpmbDir });
+  const sim = createMpmbSim({ mpmbDir, withWotc: true });
   const script = renderMpmbV13(design);
   return { sim, script, result: sim.importScript(script) };
 }
@@ -36,7 +37,7 @@ describe('generated warlock subclass', () => {
     }
   });
 
-  it('uses only expanded spells that exist in the base sheet', () => {
+  it('uses only expanded spells that exist in the sheet', () => {
     const { sim } = imported(testPatron);
     const missing = (testPatron.expandedSpells ?? []).filter((s) => !sim.SpellsList[s.toLowerCase()]);
     expect(missing).toEqual([]);
@@ -154,7 +155,7 @@ describe('generated pacts and invocations', () => {
 describe('generated spell grants', () => {
   const grants = (sim: any) => Object.values(sim.bonusSpells('warlock')).flat() as { name: string; selection: string[]; firstCol?: string }[];
 
-  it('uses only granted spells that exist in the base sheet', () => {
+  it('uses only granted spells that exist in the sheet', () => {
     const { sim } = imported(testPatron);
     const all = [...testPatron.features, ...(testPatron.invocations ?? [])].flatMap((x) => x.spells ?? []);
     expect(all.length).toBeGreaterThan(0);
@@ -193,7 +194,7 @@ describe('generated new and changed spells', () => {
   const warlockList = (sim: any, level: number) => JSON.parse(sim.evaluate(`JSON.stringify(CreateSpellList({ "class" : "warlock", level : [${level}, ${level}] }))`)) as string[];
 
   it('adds new spells without overwriting an existing spell', () => {
-    const fresh = createMpmbSim({ mpmbDir });
+    const fresh = createMpmbSim({ mpmbDir, withWotc: true });
     for (const s of testPatron.newSpells ?? []) expect(fresh.SpellsList[s.name.toLowerCase()], `${s.name} is new`).toBeUndefined();
     const { sim } = imported(testPatron);
     expect(sim.SpellsList['test bolt'].name).toBe('Test Bolt');
@@ -246,5 +247,95 @@ describe('generated new and changed spells', () => {
   it('rejects a spell change that changes nothing', () => {
     const bad = { ...testPatron, features: [{ name: 'X', level: 1, description: ['y'], spellChanges: [{ spell: 'shield', changes: 'nothing' }] }] };
     expect(() => SubclassDesignSchema.parse(bad)).toThrow(/at least one of/);
+  });
+});
+
+describe('the WotC content in the simulation', () => {
+  it('applies the official Hexblade cleanly, so the WotC content itself is sound in the simulation', () => {
+    const sim = createMpmbSim({ mpmbDir, withWotc: true });
+    for (const level of [1, 6, 10, 14, 20]) {
+      const r = sim.applyClass(`Hexblade Warlock ${level}`);
+      expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);
+      expect(r.known.warlock.subclass).toMatch(/^warlock-(the )?hexblade$/); // v14 renamed the key
+    }
+  });
+});
+
+describe('a PHB spell changed by a feature', () => {
+  const spell = (sim: any, key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+
+  it('changes Hex from the feature\'s level on, and explains the change', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 9');
+    const original = spell(sim, 'hex');
+    expect(original.range).toBe('90 ft');
+    expect(sim.applyClass('Test Patron Warlock 10').console).toEqual([]);
+    const changed = spell(sim, 'hex');
+    expect(changed.range).toBe('60 ft');
+    expect(changed.description).toContain('or bless');
+    expect(Object.values(changed.changesObj).join()).toContain('bless a willing creature');
+    sim.applyClass('Test Patron Warlock 9');
+    expect(spell(sim, 'hex')).toEqual(original);
+  });
+});
+
+// Every step adds to the same test subclass; this checks that all of it works at the same time.
+describe('everything together', () => {
+  it('works at level 20 with the new pact and every invocation chosen', () => {
+    const { sim, result } = imported(testPatron);
+    expect(result).toEqual({ ok: true, alerts: [], console: [] });
+    const clean = (r: any, what: string) => expect([r.error, ...r.alerts, ...r.console].filter(Boolean), what).toEqual([]);
+    const spell = (key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+    const menu = (feature: string, name: string) => {
+      const m = sim.classFeatureMenu('warlock', feature);
+      clean(m, `${feature} menu`);
+      return m.entries.find((e: any) => e.name.startsWith(name));
+    };
+
+    const r = sim.applyClass('Test Patron Warlock 20');
+    clean(r, 'level 20');
+    for (const f of testPatron.features) expect(r.classFeatures, f.name).toContain(f.name);
+
+    const pact = sim.chooseClassFeatureOption(menu('pact boon', 'Pact of the Test').selection);
+    clean(pact, 'choosing the pact');
+    expect(pact.classFeatures).toContain('Pact of the Test');
+
+    let notes = '';
+    for (const inv of testPatron.invocations ?? []) {
+      if (inv.prerequisites?.pact === 'Pact of the Chain') {
+        expect(menu('eldritch invocations', inv.name).enabled, `${inv.name} needs another pact`).toBe(false);
+        continue;
+      }
+      const e = menu('eldritch invocations', inv.name);
+      expect(e.enabled, inv.name).toBe(true);
+      const c = sim.chooseClassFeatureOption(e.selection);
+      clean(c, `choosing ${inv.name}`);
+      notes = c.extraNotes;
+    }
+    for (const inv of (testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')) {
+      expect(notes, inv.name).toContain(inv.name);
+    }
+
+    const bonus = Object.fromEntries((Object.values(sim.bonusSpells('warlock')).flat() as any[]).filter((b) => b.selection).map((b) => [b.selection[0], b.firstCol]));
+    for (const g of [...testPatron.features, ...(testPatron.invocations ?? [])].flatMap((x) => x.spells ?? [])) {
+      expect(bonus[g.spell.toLowerCase()], `granted ${g.spell}`).toBe(SPELL_FREQUENCIES[g.frequency] ?? undefined);
+    }
+
+    const list1 = JSON.parse(sim.evaluate('JSON.stringify(CreateSpellList({ "class" : "warlock", level : [1, 1] }))'));
+    expect(list1).toContain('test bolt');
+    expect(spell('misty step').time).toBe('1 rea');
+    expect(spell('eldritch blast').range).toBe('300 ft');
+    expect(spell('hex').range).toBe('60 ft');
+  });
+});
+
+describe('invocation menu grouping', () => {
+  it('groups each invocation under what it is specific to: a pact first, then this patron', () => {
+    const script = renderMpmbV13(testPatron);
+    const submenuOf = (name: string) => new RegExp(`AddWarlockInvocation\\("${name}[^"]*", \\{[^}]*?submenu : "([^"]+)"`).exec(script)?.[1];
+    expect(submenuOf('Test Bond')).toBe('[improves Pact of the Test]');
+    expect(submenuOf('Test Chain Link')).toBe('[improves Pact of the Chain]');
+    expect(submenuOf('Test Whisper')).toBe('[The Test Patron only]');
+    expect(submenuOf('Test Spark')).toBeUndefined();
   });
 });

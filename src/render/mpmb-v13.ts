@@ -67,7 +67,7 @@ function invocationMenuName(inv: Invocation, design: SubclassDesign): string {
 function invocationSubmenu(inv: Invocation, design: SubclassDesign): string | null {
   const p = inv.prerequisites ?? {};
   if (p.pact) return `[improves ${pactLabel(p.pact)}]`;
-  if (p.thisPatronOnly) return `[${design.name} patron]`;
+  if (p.thisPatronOnly) return `[${design.name} only]`;
   if (p.level) return `[warlock level ${String(p.level).padStart(2, ' ')}+]`;
   return null;
 }
