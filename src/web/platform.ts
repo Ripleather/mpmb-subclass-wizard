@@ -2,10 +2,10 @@
 // In a Claude artifact the page asks Claude on the viewer's own plan, saves files through the artifact's download
 // capability, and reads the official content from files published with it. Elsewhere it uses the browser directly.
 import { downloadFile } from './download.js';
-import { loadOfficialScripts } from '../wizard/official.js';
+import { loadOfficialScripts, type OfficialSubclass } from '../wizard/official.js';
 
-/** Files published next to the wizard in the artifact; the same releases the tests use. */
-export const ARTIFACT_CONTENT = ['content/ListsClasses.js', 'content/ListsSources.js', 'content/all_WotC_5e_published.js'];
+/** The official subclasses, extracted at build time from the same releases the tests use, published next to the wizard. */
+export const ARTIFACT_CONTENT = 'content/official.json';
 
 type Sample = ((input: string, opts?: { modelTier?: 'quick' | 'default' | 'complex'; signal?: AbortSignal }) => Promise<{ text: string; truncated?: boolean }>) & object;
 type Downloads = { save: (r: { filename: string; data: string }) => Promise<{ status: string }> };
@@ -16,6 +16,8 @@ export interface Platform {
   /** Saves the exported script. The artifact only offers .txt among text types; MPMB reads any text file. */
   download: (fileName: string, content: string) => Promise<{ savedAs: string } | { declined: true }>;
   loadScripts: () => Promise<string[]>;
+  /** Ready-made list of official subclasses; set where the wizard cannot read the sources itself. */
+  loadOfficial: (() => Promise<OfficialSubclass[]>) | null;
   /** Asks Claude on the viewer's own plan; null when this place cannot. */
   askClaude: ((prompt: string) => Promise<string>) | null;
 }
@@ -41,11 +43,12 @@ export async function detectPlatform(): Promise<Platform> {
         return { savedAs: fileName };
       },
       loadScripts: () => loadOfficialScripts(),
+      loadOfficial: null,
       askClaude: null,
     };
   }
   const [sample, downloads] = (await Promise.all([rt.use('sample'), rt.use('downloads')])) as [Sample | null, Downloads | null];
-  let content: Promise<string[]> | null = null;
+  let content: Promise<OfficialSubclass[]> | null = null;
   return {
     inArtifact: true,
     download: async (fileName, content) => {
@@ -59,17 +62,17 @@ export async function detectPlatform(): Promise<Platform> {
         throw e;
       }
     },
-    loadScripts: () =>
-      (content ??= Promise.all(
-        ARTIFACT_CONTENT.map(async (f) => {
-          const res = await fetch(f);
-          if (!res.ok) throw new Error(`${f}: HTTP ${res.status}`);
-          return res.text();
-        }),
-      ).catch((e) => {
-        content = null;
-        throw e;
-      })),
+    loadScripts: () => Promise.reject(new Error('not available in an artifact')),
+    loadOfficial: () =>
+      (content ??= fetch(ARTIFACT_CONTENT)
+        .then((res) => {
+          if (!res.ok) throw new Error(`${ARTIFACT_CONTENT}: HTTP ${res.status}`);
+          return res.json() as Promise<OfficialSubclass[]>;
+        })
+        .catch((e) => {
+          content = null;
+          throw e;
+        })),
     askClaude: sample ? async (prompt) => (await sample(prompt, { modelTier: 'default' })).text : null,
   };
 }

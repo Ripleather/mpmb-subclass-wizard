@@ -15,6 +15,8 @@ export interface AppProps {
   /** Where work is saved between visits; the browser's localStorage by default. */
   storage?: Storage;
   loadScripts?: () => Promise<string[]>;
+  /** The official subclasses ready-made, where the wizard cannot parse the sources itself (in an artifact). */
+  loadOfficial?: Platform['loadOfficial'];
   download?: Platform['download'];
   /** Asks Claude on the viewer's own plan; absent outside a Claude artifact. */
   askClaude?: Platform['askClaude'];
@@ -29,10 +31,10 @@ const browserDownload: Platform['download'] = async (fileName, content) => {
 
 type Work = { draft: Draft; step: StepNumber };
 
-export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = browserDownload, askClaude = null, inArtifact = false, lang: initialLang }: AppProps) {
+export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = browserDownload, askClaude = null, inArtifact = false, loadOfficial, lang: initialLang }: AppProps) {
   const [lang, setLang] = useState<Lang>(initialLang ?? detectLang());
   const [work, setWork] = useState<Work | null>(null);
-  const { official, retry } = useOfficial(loadScripts);
+  const { official, retry } = useOfficial(loadScripts, loadOfficial ?? undefined);
   const t = TEXTS[lang];
 
   useEffect(() => {

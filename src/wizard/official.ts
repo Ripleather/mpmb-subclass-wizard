@@ -42,7 +42,7 @@ export interface OfficialSubclass {
   /** Its features as the sheet shows them, in level order. */
   features: OfficialFeature[];
   /** The subclass's own MPMB code, as text. Kept for examples later on; never run. */
-  code: string;
+  code?: string;
 }
 
 export interface OfficialFeature {
