@@ -26,6 +26,12 @@
       "description": [
         "My patron grants me a small gift to test the generator",
         "This line tests \"quotes\" and an apostrophe's handling"
+      ],
+      "spells": [
+        {
+          "spell": "Detect Magic",
+          "frequency": "at will"
+        }
       ]
     },
     {
@@ -40,6 +46,16 @@
       "level": 6,
       "description": [
         "A level 6 test feature"
+      ],
+      "spells": [
+        {
+          "spell": "Misty Step",
+          "frequency": "once per long rest"
+        },
+        {
+          "spell": "Shield",
+          "frequency": "always prepared"
+        }
       ]
     },
     {
@@ -90,6 +106,12 @@
       "name": "Test Spark",
       "description": [
         "Any warlock can take this"
+      ],
+      "spells": [
+        {
+          "spell": "Levitate",
+          "frequency": "once per short rest"
+        }
       ]
     },
     {

@@ -134,6 +134,10 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
       walk(menu);
       return { error, alerts: takeAlerts(), console: takeConsole(), entries };
     },
+    /** The entries a class currently adds to the "Bonus Spells" section of the spell selection, by feature. */
+    bonusSpells(classKey) {
+      return JSON.parse(run(`JSON.stringify(CurrentSpells[${JSON.stringify(classKey)}] ? CurrentSpells[${JSON.stringify(classKey)}].bonus || {} : {})`));
+    },
     /** Runs code inside the sheet; for diagnostics. */
     evaluate(code) { return run(code); },
     get ClassList() { return ctx.ClassList; },
