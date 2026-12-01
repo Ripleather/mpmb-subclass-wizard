@@ -12,7 +12,7 @@ own words, with Claude turning them into mechanics, comes next.
 ## The wizard
 
 1. **Sketch:** name, concept and theme (in any language; never on the sheet), and the source the sheet lists.
-2. **Reference:** pick an official subclass of the same class, or none. The list is read live from the sheet's own
+2. **Reference:** pick an official subclass of any class, or none (balance is judged across classes). The list is read live from the sheet's own
    code and MPMB's WotC content add-on; the wizard only parses that code and never runs it.
 3. **Level by level:** the features at each subclass level, with the English text for the sheet. Parts made
    elsewhere (spells, mechanics, choices, custom code, pacts, invocations) are kept as they are.

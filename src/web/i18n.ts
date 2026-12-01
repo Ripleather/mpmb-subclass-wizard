@@ -44,7 +44,10 @@ const en = {
   },
   reference: {
     title: 'Pick a reference',
-    lead: 'Choose an official subclass of the same class to measure your design against, or go on without one.',
+    lead: 'Choose an official subclass to measure your design against, from any class, or go on without one.',
+    search: 'Search',
+    searchHint: 'By subclass, class or book. Example: hexblade, cleric, Tasha.',
+    noMatch: 'No official subclass matches this search.',
     none: 'No reference',
     loading: 'Loading the official subclasses…',
     failed: 'The official subclasses could not be loaded from GitHub. Check your connection and try again.',
@@ -140,7 +143,10 @@ const nl: Texts = {
   },
   reference: {
     title: 'Kies een referentie',
-    lead: 'Kies een officiële subclass van dezelfde class om je ontwerp aan te meten, of ga verder zonder.',
+    lead: 'Kies een officiële subclass om je ontwerp aan te meten, van elke class, of ga verder zonder.',
+    search: 'Zoeken',
+    searchHint: 'Op subclass, class of boek. Voorbeeld: hexblade, cleric, Tasha.',
+    noMatch: 'Geen officiële subclass past bij deze zoekterm.',
     none: 'Geen referentie',
     loading: 'De officiële subclasses worden geladen…',
     failed: 'De officiële subclasses konden niet van GitHub worden geladen. Controleer je verbinding en probeer het opnieuw.',

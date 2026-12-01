@@ -21,10 +21,18 @@ export const OFFICIAL_SOURCES = {
   },
 } as const;
 
+/** The 13 classes of version 1, with the names the sheet uses. Other ClassList entries (such as sidekicks) are left out. */
+export const STANDARD_CLASSES = {
+  artificer: 'Artificer', barbarian: 'Barbarian', bard: 'Bard', cleric: 'Cleric', druid: 'Druid', fighter: 'Fighter', monk: 'Monk',
+  paladin: 'Paladin', ranger: 'Ranger', rogue: 'Rogue', sorcerer: 'Sorcerer', warlock: 'Warlock', wizard: 'Wizard',
+} as const;
+
 export interface OfficialSubclass {
   /** MPMB's key, e.g. "warlock-the hexblade". */
   key: string;
   className: string;
+  /** The class as the sheet names it, e.g. "Warlock". */
+  classLabel: string;
   /** As the sheet names it, e.g. "the Hexblade". */
   name: string;
   /** Abbreviation of the book it comes from, e.g. "X". */
@@ -62,7 +70,7 @@ function collect(code: string, into: Collected): void {
   const addSubclass = (key: string, className: string, obj: Node) => {
     const name = literal(prop(obj, 'subname'));
     if (!name || obj?.type !== 'ObjectExpression') return;
-    into.subclasses.set(key, { key, className, name, source: firstSource(prop(obj, 'source')), code: code.slice(obj.start, obj.end) });
+    into.subclasses.set(key, { key, className, classLabel: '', name, source: firstSource(prop(obj, 'source')), code: code.slice(obj.start, obj.end) });
   };
   const addSources = (obj: Node) => {
     for (const p of obj?.properties ?? []) {
@@ -102,12 +110,13 @@ function collect(code: string, into: Collected): void {
 }
 
 /**
- * Reads the official subclasses of a class from the sheet's and the add-on's code, without running it.
- * Sorted by name; a later file overrides an earlier one with the same key, as in the sheet.
+ * Reads the official subclasses of the 13 standard classes from the sheet's and the add-on's code, without running it.
+ * Balance is judged across classes, so a builder may take a reference from any class.
+ * Pass a class to get only its subclasses. Sorted by name; a later file overrides an earlier one with the same key, as in the sheet.
  */
 const parsed = new WeakMap<string[], Collected>();
 
-export function officialSubclasses(scripts: string[], className: string): OfficialSubclass[] {
+export function officialSubclasses(scripts: string[], className?: string): OfficialSubclass[] {
   let all = parsed.get(scripts);
   if (!all) {
     all = { subclasses: new Map(), sources: new Map() };
@@ -117,9 +126,9 @@ export function officialSubclasses(scripts: string[], className: string): Offici
   const sources = all.sources;
   const sortName = (s: string) => s.replace(/^the\s+/i, '').toLowerCase();
   return [...all.subclasses.values()]
-    .filter((s) => s.className === className)
-    .map((s) => ({ ...s, sourceName: sources.get(s.source) }))
-    .sort((a, b) => sortName(a.name).localeCompare(sortName(b.name)));
+    .filter((s): s is OfficialSubclass & { className: keyof typeof STANDARD_CLASSES } => s.className in STANDARD_CLASSES && (!className || s.className === className))
+    .map((s) => ({ ...s, classLabel: STANDARD_CLASSES[s.className], sourceName: sources.get(s.source) }))
+    .sort((a, b) => sortName(a.name).localeCompare(sortName(b.name)) || a.classLabel.localeCompare(b.classLabel));
 }
 
 let cache: Promise<string[]> | null = null;

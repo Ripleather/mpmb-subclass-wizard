@@ -31,6 +31,15 @@ describe('official subclasses for step 2', () => {
     }
   });
 
+  it('lists the subclasses of all 13 classes in one list, each with its class, and leaves out sidekicks', () => {
+    const all = officialSubclasses(scripts);
+    const classes = new Set(all.map((s) => s.className));
+    expect([...classes].sort()).toEqual(['artificer', 'barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard']);
+    expect(all.find((s) => s.key === 'druid-circle of the stars')).toMatchObject({ name: 'Circle of the Stars', classLabel: 'Druid' });
+    expect(all.find((s) => s.key === 'warlock-the hexblade')).toMatchObject({ classLabel: 'Warlock' });
+    expect(all.length).toBe(new Set(all.map((s) => s.key)).size);
+  });
+
   it('sorts by name, ignoring "the"', () => {
     const names = officialSubclasses(scripts, 'warlock').map((s) => s.name);
     expect(names[0]).toBe('the Archfey');

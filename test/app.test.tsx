@@ -52,6 +52,8 @@ describe('the wizard', () => {
     click(/Next: Reference/);
     await screen.findByRole('radio', { name: /the Hexblade/ });
     expect((screen.getByRole('radio', { name: /No reference/ }) as HTMLInputElement).checked).toBe(true);
+    type('Search', 'nothing like this');
+    expect(screen.getByText('No official subclass matches this search.')).toBeTruthy();
 
     step('Export');
     expect(screen.getByText('The subclass has no name.')).toBeTruthy();
@@ -94,7 +96,11 @@ describe('the wizard', () => {
     step('Reference');
     const hexblade = (await screen.findByRole('radio', { name: /the Hexblade/ })) as HTMLInputElement;
     expect(hexblade.checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: /the Celestial/ }));
+    // Balance is judged across classes, so the reference may come from any class
+    expect(screen.getByRole('radio', { name: /Twilight Domain.*Cleric/ })).toBeTruthy();
+    type('Search', 'stars druid');
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['No reference', "Circle of the StarsDruid, Tasha's Cauldron of Everything", "the HexbladeWarlock, Xanathar's Guide to Everything"]);
+    fireEvent.click(screen.getByRole('radio', { name: /Circle of the Stars/ }));
 
     step('Level by level');
     const choices = testPatron.features.find((f) => f.choices)!.choices!.length;
@@ -115,7 +121,7 @@ describe('the wizard', () => {
     const back = openScript(content);
     if (!back.ok) throw new Error('could not reopen');
     const orig = SubclassDesignSchema.parse(testPatron);
-    expect(back.draft.reference).toEqual({ key: 'warlock-the celestial', name: 'the Celestial' });
+    expect(back.draft.reference).toEqual({ key: 'druid-circle of the stars', name: 'Circle of the Stars' });
     expect(back.draft.pacts).toEqual(orig.pacts);
     expect(back.draft.invocations).toEqual(orig.invocations);
     expect(back.draft.newSpells).toEqual(orig.newSpells);
