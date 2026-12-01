@@ -39,8 +39,19 @@ export interface OfficialSubclass {
   source: string;
   /** Full name of that book, when known. */
   sourceName?: string;
+  /** Its features as the sheet shows them, in level order. */
+  features: OfficialFeature[];
   /** The subclass's own MPMB code, as text. Kept for examples later on; never run. */
   code: string;
+}
+
+export interface OfficialFeature {
+  name: string;
+  level: number;
+  /** The text the sheet puts in the class features, one line per paragraph. Empty when the sheet composes it per level. */
+  text: string;
+  /** True when the sheet composes the text per level with code; it can then only be read in the sheet or the book. */
+  perLevel?: boolean;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -54,6 +65,46 @@ const literal = (n: Node): string | undefined => (n?.type === 'Literal' && typeo
 function firstSource(src: Node): string {
   const books: string[] = (src?.elements ?? []).map((e: Node) => literal(e?.elements?.[0])).filter(Boolean);
   return books.find((b) => b !== 'SRD') ?? books[0] ?? '';
+}
+
+/** Text that is written out in the code: strings, joined strings, arrays of lines and desc([...]). Anything computed gives undefined. */
+function staticText(n: Node): string | undefined {
+  if (!n) return undefined;
+  if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+  if (n.type === 'TemplateLiteral' && n.expressions.length === 0) return n.quasis[0].value.cooked;
+  if (n.type === 'BinaryExpression' && n.operator === '+') {
+    const l = staticText(n.left);
+    const r = staticText(n.right);
+    return l !== undefined && r !== undefined ? l + r : undefined;
+  }
+  if (n.type === 'ArrayExpression') {
+    const parts = n.elements.map(staticText);
+    return parts.every((p: string | undefined) => p !== undefined) ? parts.join('\n') : undefined;
+  }
+  if (n.type === 'CallExpression' && n.callee?.type === 'Identifier' && n.callee.name === 'desc' && n.arguments.length === 1) return staticText(n.arguments[0]);
+  return undefined;
+}
+
+/** desc() puts a bullet before each line on the sheet; here every line starts on its own. */
+const cleanText = (t: string) =>
+  t
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n');
+
+function featuresOf(obj: Node): OfficialFeature[] {
+  const feats = prop(obj, 'features');
+  const out: OfficialFeature[] = [];
+  for (const p of feats?.properties ?? []) {
+    const f = p.value;
+    const name = literal(prop(f, 'name'));
+    const level = prop(f, 'minlevel')?.value;
+    if (!name || typeof level !== 'number') continue;
+    const text = staticText(prop(f, 'description')) ?? staticText(prop(f, 'descriptionFull'));
+    out.push(text !== undefined ? { name, level, text: cleanText(text) } : { name, level, text: '', perLevel: true });
+  }
+  return out.sort((a, b) => a.level - b.level);
 }
 
 function parseScript(code: string): Node {
@@ -70,7 +121,7 @@ function collect(code: string, into: Collected): void {
   const addSubclass = (key: string, className: string, obj: Node) => {
     const name = literal(prop(obj, 'subname'));
     if (!name || obj?.type !== 'ObjectExpression') return;
-    into.subclasses.set(key, { key, className, classLabel: '', name, source: firstSource(prop(obj, 'source')), code: code.slice(obj.start, obj.end) });
+    into.subclasses.set(key, { key, className, classLabel: '', name, source: firstSource(prop(obj, 'source')), features: featuresOf(obj), code: code.slice(obj.start, obj.end) });
   };
   const addSources = (obj: Node) => {
     for (const p of obj?.properties ?? []) {

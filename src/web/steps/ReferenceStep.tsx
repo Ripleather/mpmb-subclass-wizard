@@ -1,27 +1,13 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { Draft } from '../../wizard/draft.js';
-import { OFFICIAL_SOURCES, officialSubclasses, type OfficialSubclass } from '../../wizard/official.js';
+import { OFFICIAL_SOURCES, type OfficialSubclass } from '../../wizard/official.js';
 import type { Texts } from '../i18n.js';
-
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; list: OfficialSubclass[] };
+import type { Official } from '../useOfficial.js';
 
 /** Step 2: the builder picks an official subclass as a reference, or none. The wizard suggests nothing by itself. */
-export function ReferenceStep({ t, draft, onChange, loadScripts }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; loadScripts: () => Promise<string[]> }) {
+export function ReferenceStep({ t, draft, onChange, official: load, retry }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void }) {
   const r = t.reference;
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState('');
-
-  useEffect(() => {
-    let live = true;
-    setLoad({ state: 'loading' });
-    loadScripts()
-      .then((scripts) => live && setLoad({ state: 'ready', list: officialSubclasses(scripts) }))
-      .catch(() => live && setLoad({ state: 'failed' }));
-    return () => {
-      live = false;
-    };
-  }, [attempt]);
 
   const chosen = draft.reference?.key ?? '';
   const choose = (ref: Draft['reference']) => {
@@ -77,7 +63,7 @@ export function ReferenceStep({ t, draft, onChange, loadScripts }: { t: Texts; d
       {load.state === 'failed' && (
         <p class="error" role="alert">
           {r.failed}{' '}
-          <button type="button" onClick={() => setAttempt(attempt + 1)}>
+          <button type="button" onClick={retry}>
             {r.retry}
           </button>
         </p>

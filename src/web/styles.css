@@ -99,6 +99,13 @@ input.short { width: 10rem; }
 .level-body > .hint { margin: 0.5rem 0 0; }
 .feature { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1rem 0.8rem; }
 .kept { font-size: 0.9rem; color: var(--accent-ink); background: var(--accent-soft); border-radius: var(--radius); padding: 0.4rem 0.6rem; }
+.ref { width: 100%; border: 1px dashed var(--accent); border-radius: var(--radius); padding: 0.75rem 1rem; background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg)); }
+.ref-title { font-family: var(--sans); font-size: 0.9rem; font-weight: 600; color: var(--accent-ink); margin: 0 0 0.5rem; }
+.ref-feature + .ref-feature { margin-top: 0.75rem; }
+.ref-name { font-weight: 600; margin: 0 0 0.2rem; }
+.ref-level { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+.ref-text { white-space: pre-line; margin: 0; font-size: 0.95rem; }
+.ref > .hint { margin: 0; }
 .additions dl { margin: 0; display: grid; gap: 0.6rem; }
 .additions dt { font-weight: 600; }
 .additions dd { margin: 0; color: var(--muted); }

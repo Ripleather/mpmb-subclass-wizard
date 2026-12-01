@@ -2,6 +2,8 @@ import { CLASS_FRAMES } from '../../classes.js';
 import { emptyFeature, type Draft, type Feature } from '../../wizard/draft.js';
 import type { Texts } from '../i18n.js';
 import { Field } from '../Field.js';
+import type { Official } from '../useOfficial.js';
+import type { OfficialFeature } from '../../wizard/official.js';
 
 /** Parts of a feature this step does not edit yet; they stay in the design untouched. */
 function extras(f: Feature, t: Texts): string[] {
@@ -15,9 +17,13 @@ function extras(f: Feature, t: Texts): string[] {
   ];
 }
 
-export function LevelsStep({ t, draft, onChange }: { t: Texts; draft: Draft; onChange: (d: Draft) => void }) {
+export function LevelsStep({ t, draft, onChange, official, retry }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void }) {
   const l = t.levels;
   const levels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
+  const reference = draft.reference && official.state === 'ready' ? official.list.find((s) => s.key === draft.reference!.key) : undefined;
+  // The reference may come from another class, with features at other levels: each shows at the last level of this class it has reached.
+  const referenceAt = (i: number): OfficialFeature[] =>
+    (reference?.features ?? []).filter((f) => (i === 0 || f.level >= levels[i]) && (i === levels.length - 1 || f.level < levels[i + 1]));
 
   const update = (index: number, f: Feature) => onChange({ ...draft, features: draft.features.map((g, i) => (i === index ? f : g)) });
   const remove = (index: number) => onChange({ ...draft, features: draft.features.filter((_, i) => i !== index) });
@@ -40,8 +46,18 @@ export function LevelsStep({ t, draft, onChange }: { t: Texts; draft: Draft; onC
     <section>
       <h1>{l.title}</h1>
       <p class="lead">{l.lead}</p>
+      {draft.reference && official.state === 'loading' && <p class="hint" role="status">{l.refLoading}</p>}
+      {draft.reference && official.state === 'failed' && (
+        <p class="error" role="alert">
+          {l.refFailed}{' '}
+          <button type="button" onClick={retry}>
+            {t.reference.retry}
+          </button>
+        </p>
+      )}
+      {draft.reference && official.state === 'ready' && !reference && <p class="hint">{l.refMissing(draft.reference.name)}</p>}
       <ol class="levels">
-        {levels.map((level) => {
+        {levels.map((level, i) => {
           const here = draft.features.map((f, index) => ({ f, index })).filter(({ f }) => f.level === level);
           return (
             <li class="level" key={level}>
@@ -50,6 +66,23 @@ export function LevelsStep({ t, draft, onChange }: { t: Texts; draft: Draft; onC
                 <span class="level-num">{level}</span>
               </h2>
               <div class="level-body">
+                {reference && (
+                  <section class="ref" aria-label={l.refLabel(reference.name)}>
+                    <h3 class="ref-title">{l.refLabel(reference.name)}</h3>
+                    {referenceAt(i).length ? (
+                      referenceAt(i).map((f) => (
+                        <div class="ref-feature" key={`${f.level}-${f.name}`}>
+                          <p class="ref-name">
+                            {f.name} <span class="ref-level">{l.refLevel(f.level)}</span>
+                          </p>
+                          {f.perLevel ? <p class="hint">{l.refPerLevel}</p> : <p class="ref-text" lang="en">{f.text}</p>}
+                        </div>
+                      ))
+                    ) : (
+                      <p class="hint">{l.refNone}</p>
+                    )}
+                  </section>
+                )}
                 {!here.length && <p class="hint">{l.empty}</p>}
                 {here.map(({ f, index }) => {
                   const kept = extras(f, t);

@@ -103,6 +103,12 @@ describe('the wizard', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Circle of the Stars/ }));
 
     step('Level by level');
+    // The chosen reference is shown at every level; the druid's level 2 features under level 1, where the warlock has reached them
+    const refs = screen.getAllByRole('region', { name: 'Reference: Circle of the Stars' });
+    expect(refs).toHaveLength(4);
+    expect(refs[0].textContent).toMatch(/Star Map level 2/);
+    expect(refs[0].textContent).toMatch(/Starry Form level 2/);
+    expect(refs[3].textContent).toMatch(/Full of Stars level 14/);
     const choices = testPatron.features.find((f) => f.choices)!.choices!.length;
     expect(screen.getByText(`Also has, kept as it is: ${choices} choices`)).toBeTruthy();
     expect(screen.getByText(testPatron.pacts!.map((p) => p.name).join(', '))).toBeTruthy();

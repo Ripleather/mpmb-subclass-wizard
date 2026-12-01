@@ -8,6 +8,7 @@ import { ReferenceStep } from './steps/ReferenceStep.js';
 import { LevelsStep } from './steps/LevelsStep.js';
 import { ExportStep } from './steps/ExportStep.js';
 import { downloadFile } from './download.js';
+import { useOfficial } from './useOfficial.js';
 
 export interface AppProps {
   /** Where work is saved between visits; the browser's localStorage by default. */
@@ -22,6 +23,7 @@ type Work = { draft: Draft; step: StepNumber };
 export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = downloadFile, lang: initialLang }: AppProps) {
   const [lang, setLang] = useState<Lang>(initialLang ?? detectLang());
   const [work, setWork] = useState<Work | null>(null);
+  const { official, retry } = useOfficial(loadScripts);
   const t = TEXTS[lang];
 
   useEffect(() => {
@@ -76,8 +78,8 @@ export function App({ storage = globalThis.localStorage, loadScripts = loadOffic
       </nav>
       <main class="page">
         {step === 1 && <SketchStep t={t} draft={draft} onChange={setDraft} />}
-        {step === 2 && <ReferenceStep t={t} draft={draft} onChange={setDraft} loadScripts={loadScripts} />}
-        {step === 3 && <LevelsStep t={t} draft={draft} onChange={setDraft} />}
+        {step === 2 && <ReferenceStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
+        {step === 3 && <LevelsStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
         {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} />}
       </main>
       <footer class="pager">
