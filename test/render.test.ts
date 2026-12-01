@@ -333,6 +333,12 @@ describe('everything together', () => {
     expect(eb.description).toContain('Target glows (Test Gift)');
     expect(eb.damage).toMatch(/\+2$/);
 
+    const choice = testPatron.features.flatMap((f) => f.choices ?? []).find((c) => c.name === 'Night')!;
+    const night = sim.classFeatureMenu('warlock', 'subclassfeature1.1').entries.find((e: any) => e.name === 'Night');
+    clean(sim.chooseClassFeatureOption(night.selection), 'choosing Night');
+    const nightSeen = mechanicsOnSheet(sim, choice.name, choice.mechanics!);
+    expect(nightSeen, 'Night at level 20').toEqual(all(nightSeen, true));
+
     const owners = [...testPatron.features, ...(testPatron.pacts ?? []), ...(testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')];
     for (const o of owners.filter((x) => x.mechanics)) {
       const seen = mechanicsOnSheet(sim, o.name, o.mechanics!);
@@ -449,5 +455,39 @@ describe('generated custom code', () => {
   it('rejects code that is not valid JavaScript before it ever reaches the sheet', () => {
     const bad = { ...testPatron, features: [{ name: 'X', level: 1, description: ['y'], code: { atkCalc: { code: 'if (v.isSpell { output.extraDmg += 1; }', explanation: 'z' } } }] };
     expect(() => SubclassDesignSchema.parse(bad)).toThrow(/not valid JavaScript/);
+  });
+});
+
+describe('generated feature choices', () => {
+  const feature = testPatron.features.find((f) => f.choices)!;
+  const featureKey = 'subclassfeature1.1';
+  const optionOnSheet = (sim: any, c: NonNullable<typeof feature.choices>[number], r: any) => {
+    const parts: Record<string, boolean> = { description: r.classFeatures.includes(c.description[0]) };
+    if (c.mechanics) Object.assign(parts, mechanicsOnSheet(sim, c.name, c.mechanics));
+    for (const g of c.spells ?? []) {
+      parts[`spell ${g.spell}`] = (Object.values(sim.bonusSpells('warlock')).flat() as any[]).some((b) => b.name === c.name && b.selection?.[0] === g.spell.toLowerCase());
+    }
+    return parts;
+  };
+
+  it('offers every option in the Choose Feature menu', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 1');
+    const names = sim.classFeatureMenu('warlock', featureKey).entries.map((e: any) => e.name);
+    expect(names).toEqual(feature.choices!.map((c) => c.name));
+  });
+
+  it('puts the chosen option on the sheet, and swaps it completely when the player chooses another', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 1');
+    for (const chosen of feature.choices!) {
+      const e = sim.classFeatureMenu('warlock', featureKey).entries.find((x: any) => x.name === chosen.name);
+      const r = sim.chooseClassFeatureOption(e.selection);
+      expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `choosing ${chosen.name}`).toEqual([]);
+      for (const c of feature.choices!) {
+        const seen = optionOnSheet(sim, c, r);
+        expect(seen, `${c.name} while ${chosen.name} is chosen`).toEqual(all(seen, c === chosen));
+      }
+    }
   });
 });
