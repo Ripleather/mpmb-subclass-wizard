@@ -1,0 +1,27 @@
+{
+  "name": "mpmb-subclass-wizard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generates working MPMB Character Record Sheet add-on scripts for homebrew D&D 5e subclasses",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "fetch-mpmb": "node scripts/fetch-mpmb.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test",
+    "generate": "tsx src/cli/generate.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

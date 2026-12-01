@@ -1,0 +1,110 @@
+// A simulation of MPMB's Character Record Sheet: it runs MPMB's real document-level
+// JavaScript in a Node vm context, with only the Adobe Acrobat API replaced by stubs.
+import vm from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const TOSOURCE = fs.readFileSync(new URL('./tosource.js', import.meta.url), 'utf8');
+
+function anyStub() {
+  return new Proxy(function () {}, {
+    get: (_t, p) => (p === Symbol.toPrimitive ? () => '' : p === 'submitName' ? '' : anyStub()),
+    set: () => true,
+    apply: () => anyStub(),
+  });
+}
+
+function loadSources(mpmbDir) {
+  const files = [];
+  for (const dir of ['_functions', '_variables']) {
+    for (const f of fs.readdirSync(path.join(mpmbDir, dir)).sort()) {
+      if (f === 'Startup.js' || !f.endsWith('.js')) continue; // Startup.js only runs Acrobat's open-document events
+      files.push({ name: `${dir}/${f}`, code: fs.readFileSync(path.join(mpmbDir, dir, f), 'utf8') });
+    }
+  }
+  return files;
+}
+
+const sourceCache = new Map();
+
+// Values that the real PDF's form fields hold by default and that MPMB parses as code.
+// An empty field would make eval_ish() return undefined where the sheet expects an array or boolean.
+const FIELD_DEFAULTS = {
+  'SpellSlotsRemember': '[false,false]',
+  'Adventuring Gear Remember': 'false',
+  'Highlighting': 'true',
+  'Unit System': 'imperial',
+};
+
+export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = process.env.MPMB_SHEET_VERSION }) {
+  if (!sourceCache.has(mpmbDir)) sourceCache.set(mpmbDir, loadSources(mpmbDir));
+  const alerts = [];
+  const consoleLog = [];
+  const fields = new Map();
+  const field = (name) => {
+    if (!fields.has(name)) {
+      const store = { value: FIELD_DEFAULTS[name] ?? '', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: 0, rect: [0, 0, 0, 0] };
+      fields.set(name, new Proxy(store, {
+        get: (t, p) => (p in t ? t[p] : p === Symbol.toPrimitive ? undefined : anyStub()),
+        set: (t, p, v) => { t[p] = v; return true; },
+      }));
+    }
+    return fields.get(name);
+  };
+  const sandbox = {
+    console: { println: (m) => { consoleLog.push(String(m)); }, show: () => {}, clear: () => {} },
+    app: {
+      platform: 'WIN', viewerVersion: 2024,
+      alert: (m) => { alerts.push(typeof m === 'object' && m ? String(m.cMsg) : String(m)); return 4; },
+      setTimeOut: () => ({}), clearTimeOut: () => {}, response: () => null, execDialog: () => 'ok',
+    },
+    util: { printf: (...a) => a.join(' '), printd: () => '' },
+    event: {},
+    info: { SheetVersion: sheetVersion, SheetType: 'Colorful Letter' },
+    getField: field, bookmarkRoot: anyStub(), calculateNow: () => {}, resetForm: () => {}, numPages: 10, getTemplate: () => anyStub(),
+    display: { visible: 0, hidden: 1, noPrint: 2, noView: 3 },
+    color: { black: ['G', 0], white: ['G', 1], transparent: ['T'], red: ['RGB', 1, 0, 0], blue: ['RGB', 0, 0, 1], gray: ['G', 0.5], ltGray: ['G', 0.75], dkGray: ['G', 0.25] },
+    style: {}, border: { s: 'solid', d: 'dashed', b: 'beveled', i: 'inset', u: 'underline' }, font: {}, highlight: {}, position: {},
+    scaleHow: {}, scaleWhen: {}, zoomtype: {}, global: { setPersistent: () => {} }, identity: {},
+  };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext('var tDoc = this;', ctx);
+  vm.runInContext(TOSOURCE, ctx);
+  for (const f of sourceCache.get(mpmbDir)) vm.runInContext(f.code, ctx, { filename: f.name });
+  vm.runInContext('InitiateLists(); IsNotImport = false;', ctx);
+  consoleLog.length = 0;
+
+  const run = (code) => vm.runInContext(code, ctx);
+  const takeAlerts = () => alerts.splice(0, alerts.length);
+  const takeConsole = () => consoleLog.splice(0, consoleLog.length);
+
+  return {
+    /** Imports an add-on script the way the sheet's "Add Extra Materials" does. */
+    importScript(source) {
+      ctx.__script = source;
+      const ok = run('RunUserScript(false, __script)') === true;
+      // v14 renamed the post-import step; run whichever this sheet version has, as the sheet itself does
+      if (ok) run(typeof ctx.setStuffAfterUserScripts === 'function'
+        ? 'setStuffAfterUserScripts(); getDynamicFindVariables();'
+        : 'spellsAfterUserScripts(true); getDynamicFindVariables();');
+      return { ok, alerts: takeAlerts(), console: takeConsole() };
+    },
+    /** Enters a class string (e.g. "Test Patron Warlock 6") in the class field and applies the class features. */
+    applyClass(classText) {
+      ctx.__cls = classText;
+      let error = null;
+      try { run('ApplyClasses(__cls, true); UpdateLevelFeatures("class");'); } catch (e) { error = String(e); }
+      return {
+        error,
+        alerts: takeAlerts(),
+        console: takeConsole(),
+        known: JSON.parse(run('JSON.stringify(classes.known)')),
+        classFeatures: String(field('Class Features').value),
+      };
+    },
+    get ClassList() { return ctx.ClassList; },
+    get ClassSubList() { return ctx.ClassSubList; },
+    get SpellsList() { return ctx.SpellsList; },
+    get SourceList() { return ctx.SourceList; },
+  };
+}
