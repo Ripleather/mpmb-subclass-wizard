@@ -248,3 +248,45 @@ describe('generated new and changed spells', () => {
     expect(() => SubclassDesignSchema.parse(bad)).toThrow(/at least one of/);
   });
 });
+
+describe('with the WotC content most players load (PHB, XGtE, TCoE, ...)', () => {
+  const withWotc = (design: SubclassDesign) => {
+    const sim = createMpmbSim({ mpmbDir, withWotc: true });
+    return { sim, result: sim.importScript(renderMpmbV13(design)) };
+  };
+  const spell = (sim: any, key: string) => JSON.parse(sim.evaluate(`JSON.stringify(GetSpellObject(${JSON.stringify(key)}, "warlock"))`));
+
+  it('applies an official PHB-era subclass cleanly, so the WotC content itself is sound in the simulation', () => {
+    const sim = createMpmbSim({ mpmbDir, withWotc: true });
+    for (const level of [1, 6, 10, 14, 20]) {
+      const r = sim.applyClass(`Hexblade Warlock ${level}`);
+      expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);
+      expect(r.known.warlock.subclass).toMatch(/^warlock-(the )?hexblade$/); // v14 renamed the key
+    }
+  });
+
+  it('imports the test subclass next to the WotC content and applies it at every level', () => {
+    const { sim, result } = withWotc(testPatron);
+    expect(result).toEqual({ ok: true, alerts: [], console: [] });
+    for (let level = 1; level <= 20; level++) {
+      const r = sim.applyClass(`Test Patron Warlock ${level}`);
+      expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);
+    }
+  });
+
+  it('modifies a PHB spell like Hex from the feature\'s level on', () => {
+    const covenLike: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../examples/test-hex-change.json', import.meta.url), 'utf8'));
+    const { sim, result } = withWotc(covenLike);
+    expect(result).toEqual({ ok: true, alerts: [], console: [] });
+    sim.applyClass('Hex Test Patron Warlock 5');
+    const original = spell(sim, 'hex');
+    expect(original.range).toBe('90 ft');
+    expect(sim.applyClass('Hex Test Patron Warlock 6').console).toEqual([]);
+    const changed = spell(sim, 'hex');
+    expect(changed.range).toBe('60 ft');
+    expect(changed.description).toContain('or bless');
+    expect(Object.values(changed.changesObj).join()).toContain('bless a willing creature');
+    sim.applyClass('Hex Test Patron Warlock 5');
+    expect(spell(sim, 'hex')).toEqual(original);
+  });
+});

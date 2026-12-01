@@ -18,6 +18,11 @@ in the sheet:
    `ApplyClasses` and `UpdateLevelFeatures` run for every level from 1 to 20.
 3. **Report:** any alert and any message MPMB writes to the Acrobat JavaScript console fails the test.
 
+With `withWotc`, the simulation also loads MPMB's WotC content add-on (PHB, XGtE, TCoE, ...) from
+[safety-orange's imports](https://github.com/safety-orange/Imports-for-MPMB-s-Character-Sheet), in the release that
+matches the sheet version, so changes to PHB spells such as Hex are tested the way players use them.
+`test/sim/acrobat-js.js` reproduces the parts of Acrobat's JavaScript engine that MPMB relies on.
+
 The simulation is calibrated against MPMB's own Lolth subclass, a script with a syntax error, a script
 that fails when run, and a feature whose code throws when chosen.
 

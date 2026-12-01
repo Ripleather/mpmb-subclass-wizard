@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TOSOURCE = fs.readFileSync(new URL('./tosource.js', import.meta.url), 'utf8');
+const TOSOURCE = fs.readFileSync(new URL('./acrobat-js.js', import.meta.url), 'utf8');
 
 function anyStub() {
   return new Proxy(function () {}, {
@@ -36,7 +36,11 @@ const FIELD_DEFAULTS = {
   'Unit System': 'imperial',
 };
 
-export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = process.env.MPMB_SHEET_VERSION }) {
+/**
+ * @param {object} options
+ * @param {boolean} [options.withWotc] also load MPMB's WotC content (PHB, XGtE, ...), as most players have it in their sheet
+ */
+export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = process.env.MPMB_SHEET_VERSION, withWotc = false, wotcFile = process.env.MPMB_WOTC_FILE } = {}) {
   if (!sourceCache.has(mpmbDir)) sourceCache.set(mpmbDir, loadSources(mpmbDir));
   const alerts = [];
   const consoleLog = [];
@@ -72,6 +76,11 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
   vm.runInContext(TOSOURCE, ctx);
   for (const f of sourceCache.get(mpmbDir)) vm.runInContext(f.code, ctx, { filename: f.name });
   vm.runInContext('InitiateLists(); IsNotImport = false;', ctx);
+  if (withWotc) {
+    ctx.__script = fs.readFileSync(wotcFile, 'utf8');
+    if (vm.runInContext('RunUserScript(false, __script)', ctx) !== true) throw new Error(`WotC content did not load: ${alerts.join(' | ')}`);
+    alerts.length = 0;
+  }
   consoleLog.length = 0;
 
   const run = (code) => vm.runInContext(code, ctx);
