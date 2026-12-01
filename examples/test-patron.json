@@ -31,6 +31,10 @@
         {
           "spell": "Detect Magic",
           "frequency": "at will"
+        },
+        {
+          "spell": "Test Ward Light",
+          "frequency": "at will"
         }
       ]
     },
@@ -55,6 +59,13 @@
         {
           "spell": "Shield",
           "frequency": "always prepared"
+        }
+      ],
+      "spellChanges": [
+        {
+          "spell": "Misty Step",
+          "time": "1 rea",
+          "changes": "I can cast Misty Step as a reaction when a creature I can see hits me"
         }
       ]
     },
@@ -112,6 +123,13 @@
           "spell": "Levitate",
           "frequency": "once per short rest"
         }
+      ],
+      "spellChanges": [
+        {
+          "spell": "Eldritch Blast",
+          "range": "300 ft",
+          "changes": "The range of Eldritch Blast is 300 ft"
+        }
       ]
     },
     {
@@ -122,6 +140,36 @@
       "prerequisites": {
         "pact": "Pact of the Chain"
       }
+    }
+  ],
+  "newSpells": [
+    {
+      "name": "Test Bolt",
+      "level": 1,
+      "school": "Evoc",
+      "time": "1 a",
+      "range": "60 ft",
+      "components": "V,S",
+      "duration": "Instantaneous",
+      "save": "Dex",
+      "description": "1 crea 3d6+1d6/SL Force dmg; save halves",
+      "descriptionFull": [
+        "A bolt of test energy strikes a creature you can see within range.",
+        "It takes 3d6 force damage on a failed Dexterity saving throw, or half as much on a success."
+      ],
+      "classes": [
+        "warlock"
+      ]
+    },
+    {
+      "name": "Test Ward Light",
+      "level": 0,
+      "school": "Abjur",
+      "time": "1 bns",
+      "range": "Self",
+      "duration": "1 min",
+      "description": "I shed dim light in a 5-ft radius; exists only through The Test Patron",
+      "classes": []
     }
   ]
 }

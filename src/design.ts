@@ -16,12 +16,55 @@ export const SpellGrantSchema = z.object({
   frequency: z.enum(Object.keys(SPELL_FREQUENCIES) as [keyof typeof SPELL_FREQUENCIES, ...(keyof typeof SPELL_FREQUENCIES)[]]),
 });
 
+/** Spell schools, as the sheet abbreviates them. */
+export const SPELL_SCHOOLS = ['Abjur', 'Conj', 'Div', 'Ench', 'Evoc', 'Illus', 'Necro', 'Trans'] as const;
+const SPELL_CLASSES = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard', 'artificer'] as const;
+
+/**
+ * A new spell the subclass brings. Short fields use the sheet's abbreviations
+ * (time "1 a" / "1 bns" / "1 rea", range "60 ft" / "S:15-ft cone", duration "Conc, 1 min").
+ */
+export const NewSpellSchema = z.object({
+  name: z.string().trim().min(1),
+  level: z.number().int().min(0).max(9),
+  school: z.enum(SPELL_SCHOOLS),
+  time: z.string().trim().min(1),
+  range: z.string().trim().min(1),
+  components: z.string().trim().regex(/^(V|S|M|M\u0192|M\u2020)(,(V|S|M|M\u0192|M\u2020))*$/u, 'components like "V,S,M" without spaces').optional(),
+  compMaterial: z.string().trim().min(1).optional(),
+  duration: z.string().trim().min(1),
+  save: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']).optional(),
+  ritual: z.boolean().optional(),
+  /** The short line that fits on the spell sheet. */
+  description: z.string().trim().min(1),
+  /** The full text, shown in the spell's tooltip and pop-up. */
+  descriptionFull: z.array(z.string().trim().min(1)).optional(),
+  /** Classes whose spell list includes this spell; empty means only through this subclass. */
+  classes: z.array(z.enum(SPELL_CLASSES)).default([]),
+});
+
+/** How a feature or invocation changes an existing spell for this warlock. */
+export const SpellChangeSchema = z
+  .object({
+    spell: z.string().trim().min(1),
+    /** What changed, in words; the sheet adds this to the spell's tooltip. */
+    changes: z.string().trim().min(1),
+    time: z.string().trim().min(1).optional(),
+    range: z.string().trim().min(1).optional(),
+    duration: z.string().trim().min(1).optional(),
+    components: z.string().trim().min(1).optional(),
+    save: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']).optional(),
+    description: z.string().trim().min(1).optional(),
+  })
+  .refine((c) => c.time || c.range || c.duration || c.components || c.save || c.description, 'a spell change changes at least one of time, range, duration, components, save or description');
+
 /** The design of a subclass, as the wizard collects it. This is also what gets embedded in the exported .js file. */
 export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(1).max(20),
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
+  spellChanges: z.array(SpellChangeSchema).optional(),
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
@@ -38,6 +81,7 @@ export const InvocationSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
+  spellChanges: z.array(SpellChangeSchema).optional(),
   prerequisites: z
     .object({
       /** Minimum warlock level; invocations are first gained at level 2. */
@@ -64,6 +108,7 @@ export const SubclassDesignSchema = z
     features: z.array(FeatureSchema).min(1),
     pacts: z.array(PactSchema).optional(),
     invocations: z.array(InvocationSchema).optional(),
+    newSpells: z.array(NewSpellSchema).optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];
@@ -94,6 +139,10 @@ export const SubclassDesignSchema = z
           message: `"${pact}" is neither a pact of this subclass nor an official pact (${OFFICIAL_PACTS.join(', ')})`,
         });
       }
+    });
+    const spellNames = (d.newSpells ?? []).map((s) => s.name.toLowerCase());
+    spellNames.forEach((n, i) => {
+      if (spellNames.indexOf(n) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['newSpells', i, 'name'], message: `spell "${n}" is defined twice` });
     });
     const names = [...(d.pacts ?? []).map((p) => p.name), ...(d.invocations ?? []).map((v) => v.name)].map((n) => n.toLowerCase());
     names.forEach((n, i) => {

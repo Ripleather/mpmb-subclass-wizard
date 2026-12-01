@@ -96,6 +96,44 @@ function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined,
   return [`${indent}spellcastingBonus : [`, entries.join(',\n'), `${indent}],`];
 }
 
+type SpellChange = NonNullable<SubclassDesign['features'][number]['spellChanges']>[number];
+
+/** Changes to existing spells, which the sheet applies to this class's spell sheet and explains in the tooltip. */
+function spellChangesLines(changes: SpellChange[] | undefined, indent: string): string[] {
+  if (!changes?.length) return [];
+  const entries = changes.map((c) => {
+    const attrs = (['time', 'range', 'duration', 'components', 'save', 'description'] as const)
+      .filter((k) => c[k] !== undefined)
+      .map((k) => `${indent}\t\t${k} : ${str(c[k]!)},`);
+    return [`${indent}\t${str(c.spell.toLowerCase())} : {`, ...attrs, `${indent}\t\tchanges : ${str(c.changes)}`, `${indent}\t}`].join('\n');
+  });
+  return [`${indent}spellChanges : {`, entries.join(',\n'), `${indent}},`];
+}
+
+type NewSpell = NonNullable<SubclassDesign['newSpells']>[number];
+
+function newSpellLines(s: NewSpell, src: string): string[] {
+  return [
+    `SpellsList[${str(s.name.toLowerCase())}] = {`,
+    `\tname : ${str(s.name)},`,
+    `\tclasses : [${s.classes.map(str).join(', ')}],`,
+    `\tsource : [[${str(src)}, 0]],`,
+    `\tlevel : ${s.level},`,
+    `\tschool : ${str(s.school)},`,
+    `\ttime : ${str(s.time)},`,
+    `\trange : ${str(s.range)},`,
+    ...(s.components ? [`\tcomponents : ${str(s.components)},`] : []),
+    ...(s.compMaterial ? [`\tcompMaterial : ${str(s.compMaterial)},`] : []),
+    `\tduration : ${str(s.duration)},`,
+    ...(s.save ? [`\tsave : ${str(s.save)},`] : []),
+    ...(s.ritual ? [`\tritual : true,`] : []),
+    ...(s.descriptionFull ? [`\tdescriptionFull : ${str(s.descriptionFull.join('\n   '))},`] : []),
+    `\tdescription : ${str(s.description)}`,
+    `};`,
+    ``,
+  ];
+}
+
 const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
 /** Renders a subclass design to an MPMB v13 add-on script (2014 rules). */
@@ -114,6 +152,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\t\t\tsource : [[${str(src)}, 0]],`,
         `\t\t\tminlevel : ${f.level},`,
         ...spellcastingBonusLines(f.name, f.spells, '\t\t\t'),
+        ...spellChangesLines(f.spellChanges, '\t\t\t'),
         `\t\t\tdescription : desc([`,
         f.description.map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
         `\t\t\t])`,
@@ -141,6 +180,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
     `\tdate : ${str(date)}`,
     `};`,
     ``,
+    ...(design.newSpells ?? []).flatMap((s) => newSpellLines(s, src)),
     `AddSubClass(${str(design.className)}, ${str(design.name.toLowerCase())}, {`,
     `\tregExpSearch : ${subclassSearchPattern(design)},`,
     `\tsubname : ${str(design.name)},`,
@@ -172,6 +212,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...(submenu ? [`\tsubmenu : ${str(submenu)},`] : []),
         ...(prereq ? [`\tprereqeval : ${prereq},`] : []),
         ...spellcastingBonusLines(inv.name, inv.spells, '\t'),
+        ...spellChangesLines(inv.spellChanges, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,
         ``,
