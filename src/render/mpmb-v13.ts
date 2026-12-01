@@ -1,4 +1,4 @@
-import { OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { ABILITY_NAMES, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -110,6 +110,41 @@ function spellChangesLines(changes: SpellChange[] | undefined, indent: string): 
   return [`${indent}spellChanges : {`, entries.join(',\n'), `${indent}},`];
 }
 
+type Mechanics = NonNullable<SubclassDesign['features'][number]['mechanics']>;
+
+/** The sheet attributes for the everyday mechanics of a feature, pact or invocation. */
+function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
+  if (!m) return [];
+  const out: string[] = [];
+  const line = (attr: string, value: string) => out.push(`${indent}${attr} : ${value},`);
+  const list = (xs: string[]) => `[${xs.map(str).join(', ')}]`;
+  if (m.action) line('action', `[[${str(m.action)}, ""]]`);
+  if (m.uses) {
+    const c = m.uses.count;
+    if (typeof c === 'number') line('usages', String(c));
+    else if (c === 'proficiency bonus') {
+      line('usages', str('Proficiency bonus per '));
+      line('usagescalc', str("event.value = How('Proficiency Bonus');"));
+    } else {
+      line('usages', str(`${ABILITY_NAMES[c.abilityModifier]} modifier per `));
+      line('usagescalc', str(`event.value = Math.max(1, What('${c.abilityModifier} Mod'));`));
+    }
+    line('recovery', str(m.uses.recovery));
+  }
+  if (m.armor?.length) line('armorProfs', `[${(['light', 'medium', 'heavy', 'shields'] as const).map((a) => m.armor!.includes(a)).join(', ')}]`);
+  if (m.weapons) line('weaponProfs', `[${!!m.weapons.simple}, ${!!m.weapons.martial}${m.weapons.other?.length ? `, ${list(m.weapons.other)}` : ''}]`);
+  if (m.skills?.length) line('skills', list(m.skills));
+  if (m.saves?.length) line('saves', list(m.saves));
+  if (m.tools?.length) line('toolProfs', list(m.tools));
+  if (m.languages?.length) line('languageProfs', list(m.languages));
+  if (m.resistances?.length) line('dmgres', list(m.resistances));
+  if (m.saveAdvantages?.length) line('savetxt', `{ adv_vs : ${list(m.saveAdvantages)} }`);
+  if (m.vision?.length) line('vision', `[${m.vision.map((v) => `[${str(v.type)}, ${v.range}]`).join(', ')}]`);
+  if (m.speed?.length) line('speed', `{ ${m.speed.map((s) => `${s.mode} : { spd : ${str(s.change)}, enc : ${str(s.change)} }`).join(', ')} }`);
+  if (m.armorClass) line('extraAC', `[{ mod : ${m.armorClass.bonus}, text : ${str(m.armorClass.note)} }]`);
+  return out;
+}
+
 type NewSpell = NonNullable<SubclassDesign['newSpells']>[number];
 
 function newSpellLines(s: NewSpell, src: string): string[] {
@@ -153,6 +188,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\t\t\tminlevel : ${f.level},`,
         ...spellcastingBonusLines(f.name, f.spells, '\t\t\t'),
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
+        ...mechanicsLines(f.mechanics, '\t\t\t'),
         `\t\t\tdescription : desc([`,
         f.description.map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
         `\t\t\t])`,
@@ -198,6 +234,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
       `AddWarlockPactBoon(${str(pact.name)}, {`,
       `\tname : ${str(pact.name)},`,
       `\tsource : [[${str(src)}, 0]],`,
+      ...mechanicsLines(pact.mechanics, '\t'),
       ...descLines(pact.description, '\t'),
       `});`,
       ``,
@@ -213,6 +250,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...(prereq ? [`\tprereqeval : ${prereq},`] : []),
         ...spellcastingBonusLines(inv.name, inv.spells, '\t'),
         ...spellChangesLines(inv.spellChanges, '\t'),
+        ...mechanicsLines(inv.mechanics, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,
         ``,

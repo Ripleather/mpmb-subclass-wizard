@@ -36,7 +36,20 @@
           "spell": "Test Ward Light",
           "frequency": "at will"
         }
-      ]
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "armor": [
+          "medium"
+        ],
+        "skills": [
+          "Intimidation"
+        ]
+      }
     },
     {
       "name": "Second Test Gift",
@@ -67,7 +80,16 @@
           "time": "1 rea",
           "changes": "I can cast Misty Step as a reaction when a creature I can see hits me"
         }
-      ]
+      ],
+      "mechanics": {
+        "action": "reaction",
+        "resistances": [
+          "Necrotic"
+        ],
+        "saveAdvantages": [
+          "charmed"
+        ]
+      }
     },
     {
       "name": "Test Step",
@@ -83,14 +105,42 @@
           "description": "Curse: +1d6 Necrotic dmg, dis. on chosen ability checks; or bless: +1d4 to chosen ability checks",
           "changes": "My Hex can bless a willing creature instead of cursing it"
         }
-      ]
+      ],
+      "mechanics": {
+        "vision": [
+          {
+            "type": "Darkvision",
+            "range": 60
+          }
+        ],
+        "speed": [
+          {
+            "mode": "walk",
+            "change": "+10"
+          }
+        ]
+      }
     },
     {
       "name": "Test Mastery",
       "level": 14,
       "description": [
         "A level 14 test feature"
-      ]
+      ],
+      "mechanics": {
+        "action": "action",
+        "uses": {
+          "count": 1,
+          "recovery": "long rest"
+        },
+        "saves": [
+          "Wis"
+        ],
+        "armorClass": {
+          "bonus": 1,
+          "note": "Test Mastery"
+        }
+      }
     }
   ],
   "pacts": [
@@ -99,7 +149,15 @@
       "description": [
         "My patron grants me a test pact",
         "It exists to test new pact boons in the generator"
-      ]
+      ],
+      "mechanics": {
+        "weapons": {
+          "martial": true
+        },
+        "tools": [
+          "Thieves' tools"
+        ]
+      }
     }
   ],
   "invocations": [
@@ -111,6 +169,15 @@
       "prerequisites": {
         "level": 5,
         "pact": "Pact of the Test"
+      },
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": {
+            "abilityModifier": "Cha"
+          },
+          "recovery": "short rest"
+        }
       }
     },
     {
@@ -120,6 +187,11 @@
       ],
       "prerequisites": {
         "thisPatronOnly": true
+      },
+      "mechanics": {
+        "languages": [
+          "Abyssal"
+        ]
       }
     },
     {
