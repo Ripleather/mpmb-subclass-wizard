@@ -1,4 +1,4 @@
-import { OFFICIAL_PACTS, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -83,6 +83,19 @@ function invocationPrereqeval(inv: Invocation, design: SubclassDesign): string |
   return checks.length ? `function (v) { return ${checks.join(' && ')}; }` : null;
 }
 
+type SpellGrant = NonNullable<SubclassDesign['features'][number]['spells']>[number];
+
+/** Granted spells go to the "Bonus Spells" section of the sheet's spell selection, one entry per spell. */
+function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined, indent: string): string[] {
+  if (!spells?.length) return [];
+  const entries = spells.map((g) => {
+    const name = g.spell.toLowerCase();
+    const col = SPELL_FREQUENCIES[g.frequency];
+    return `${indent}\t{ name : ${str(owner)}, spells : [${str(name)}], selection : [${str(name)}]${col ? `, firstCol : ${str(col)}` : ''} }`;
+  });
+  return [`${indent}spellcastingBonus : [`, entries.join(',\n'), `${indent}],`];
+}
+
 const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
 /** Renders a subclass design to an MPMB v13 add-on script (2014 rules). */
@@ -100,6 +113,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\t\t\tname : ${str(f.name)},`,
         `\t\t\tsource : [[${str(src)}, 0]],`,
         `\t\t\tminlevel : ${f.level},`,
+        ...spellcastingBonusLines(f.name, f.spells, '\t\t\t'),
         `\t\t\tdescription : desc([`,
         f.description.map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
         `\t\t\t])`,
@@ -157,6 +171,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\tsource : [[${str(src)}, 0]],`,
         ...(submenu ? [`\tsubmenu : ${str(submenu)},`] : []),
         ...(prereq ? [`\tprereqeval : ${prereq},`] : []),
+        ...spellcastingBonusLines(inv.name, inv.spells, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,
         ``,

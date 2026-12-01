@@ -1,11 +1,27 @@
 import { z } from 'zod';
 import { CLASS_FRAMES } from './classes.js';
 
+/** How often a granted spell can be cast, and how the sheet marks it in the first column of the spell list. */
+export const SPELL_FREQUENCIES = {
+  'at will': 'atwill',
+  'once per short rest': 'oncesr',
+  'once per long rest': 'oncelr',
+  'always prepared': 'markedbox',
+  'known': null,
+} as const;
+
+/** A spell that a feature or invocation grants, outside the expanded spell list. */
+export const SpellGrantSchema = z.object({
+  spell: z.string().trim().min(1),
+  frequency: z.enum(Object.keys(SPELL_FREQUENCIES) as [keyof typeof SPELL_FREQUENCIES, ...(keyof typeof SPELL_FREQUENCIES)[]]),
+});
+
 /** The design of a subclass, as the wizard collects it. This is also what gets embedded in the exported .js file. */
 export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(1).max(20),
   description: z.array(z.string().trim().min(1)).min(1),
+  spells: z.array(SpellGrantSchema).optional(),
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
@@ -21,6 +37,7 @@ export const OFFICIAL_PACTS = ['Pact of the Blade', 'Pact of the Chain', 'Pact o
 export const InvocationSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
+  spells: z.array(SpellGrantSchema).optional(),
   prerequisites: z
     .object({
       /** Minimum warlock level; invocations are first gained at level 2. */

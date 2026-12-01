@@ -150,3 +150,36 @@ describe('generated pacts and invocations', () => {
     expect(() => SubclassDesignSchema.parse(bad)).toThrow(/Pact of the Nothing/);
   });
 });
+
+describe('generated spell grants', () => {
+  const grants = (sim: any) => Object.values(sim.bonusSpells('warlock')).flat() as { name: string; selection: string[]; firstCol?: string }[];
+
+  it('uses only granted spells that exist in the base sheet', () => {
+    const { sim } = imported(testPatron);
+    const all = [...testPatron.features, ...(testPatron.invocations ?? [])].flatMap((x) => x.spells ?? []);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter((g) => !sim.SpellsList[g.spell.toLowerCase()])).toEqual([]);
+  });
+
+  it('adds a feature\'s spells from the feature\'s level on, marked with how often they can be cast', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    expect(grants(sim).map((g) => g.selection[0]).sort()).toEqual(['detect magic']);
+    expect(grants(sim)[0].firstCol).toBe('atwill');
+    const r = sim.applyClass('Test Patron Warlock 6');
+    expect(r.console).toEqual([]);
+    const byName = Object.fromEntries(grants(sim).map((g) => [g.selection[0], g.firstCol]));
+    expect(byName).toEqual({ 'detect magic': 'atwill', 'misty step': 'oncelr', shield: 'markedbox' });
+    sim.applyClass('Test Patron Warlock 5');
+    expect(grants(sim).map((g) => g.selection[0])).toEqual(['detect magic']);
+  });
+
+  it('adds an invocation\'s spell once the invocation is chosen', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    const spark = sim.classFeatureMenu('warlock', 'eldritch invocations').entries.find((e: any) => e.name.startsWith('Test Spark'));
+    const r = sim.chooseClassFeatureOption(spark.selection);
+    expect(r.console).toEqual([]);
+    expect(grants(sim).find((g) => g.selection[0] === 'levitate')?.firstCol).toBe('oncesr');
+  });
+});
