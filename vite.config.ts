@@ -6,4 +6,6 @@ export default defineConfig({
   base: './',
   plugins: [preact()],
   build: { outDir: 'dist' },
+  // Which commit this build is, shown in the app, so a test can be tied to the exact commit.
+  define: { __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local') },
 });

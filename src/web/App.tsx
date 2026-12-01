@@ -145,6 +145,9 @@ function StartScreen({ t, storage, onOpen, langToggle }: { t: Texts; storage?: S
             {error}
           </p>
         )}
+        <p class="hint build">
+          {t.version} {__BUILD__}
+        </p>
       </main>
     </div>
   );
