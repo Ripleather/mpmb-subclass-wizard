@@ -8,6 +8,31 @@ export const FeatureSchema = z.object({
   description: z.array(z.string().trim().min(1)).min(1),
 });
 
+/** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
+export const PactSchema = z.object({
+  name: z.string().trim().regex(/^Pact of /, 'a pact name starts with "Pact of "'),
+  description: z.array(z.string().trim().min(1)).min(1),
+});
+
+/** Official pact boons a new invocation may require (2014 rules). */
+export const OFFICIAL_PACTS = ['Pact of the Blade', 'Pact of the Chain', 'Pact of the Tome', 'Pact of the Talisman'] as const;
+
+/** A new eldritch invocation, with the prerequisites the designer sets. */
+export const InvocationSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.array(z.string().trim().min(1)).min(1),
+  prerequisites: z
+    .object({
+      /** Minimum warlock level; invocations are first gained at level 2. */
+      level: z.number().int().min(3).max(20).optional(),
+      /** Name of a pact boon: one this subclass adds, or an official one. */
+      pact: z.string().trim().min(1).optional(),
+      /** Only warlocks with this subclass as their patron can take it. */
+      thisPatronOnly: z.boolean().optional(),
+    })
+    .optional(),
+});
+
 export const SubclassDesignSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -20,6 +45,8 @@ export const SubclassDesignSchema = z
     }),
     expandedSpells: z.array(z.string().trim().min(1)).optional(),
     features: z.array(FeatureSchema).min(1),
+    pacts: z.array(PactSchema).optional(),
+    invocations: z.array(InvocationSchema).optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];
@@ -39,6 +66,22 @@ export const SubclassDesignSchema = z
         message: `${frame.name} expanded spell lists have ${frame.expandedSpellCount} spells`,
       });
     }
+    const ownPacts = (d.pacts ?? []).map((p) => p.name.toLowerCase());
+    const knownPacts = [...ownPacts, ...OFFICIAL_PACTS.map((p) => p.toLowerCase())];
+    d.invocations?.forEach((inv, i) => {
+      const pact = inv.prerequisites?.pact;
+      if (pact && !knownPacts.includes(pact.toLowerCase())) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['invocations', i, 'prerequisites', 'pact'],
+          message: `"${pact}" is neither a pact of this subclass nor an official pact (${OFFICIAL_PACTS.join(', ')})`,
+        });
+      }
+    });
+    const names = [...(d.pacts ?? []).map((p) => p.name), ...(d.invocations ?? []).map((v) => v.name)].map((n) => n.toLowerCase());
+    names.forEach((n, i) => {
+      if (names.indexOf(n) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['invocations'], message: `"${n}" is used twice` });
+    });
   });
 
 export type SubclassDesign = z.infer<typeof SubclassDesignSchema>;
