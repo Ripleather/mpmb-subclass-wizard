@@ -34,6 +34,42 @@ export const MechanicsSchema = z
   })
   .optional();
 
+/** The parameters MPMB passes to each kind of custom code (its calcChanges hooks). */
+export const CODE_HOOKS = {
+  /** Changes what an attack entry shows, e.g. its description or damage die. */
+  atkAdd: ['fields', 'v'],
+  /** Changes how an attack's to-hit and damage are calculated. */
+  atkCalc: ['fields', 'v', 'output'],
+  /** Changes a spell when it is put on the spell sheet. */
+  spellAdd: ['spellKey', 'spellObj', 'spName', 'isDuplicate'],
+  /** Adds to spell attacks, spell save DCs or the number of prepared spells. */
+  spellCalc: ['type', 'spellcasters', 'ability', 'spell'],
+} as const;
+export type CodeHookName = keyof typeof CODE_HOOKS;
+
+const CodeHookSchema = z.object({
+  /** The body of the function MPMB calls. */
+  code: z.string().trim().min(1),
+  /** What the code does, in words; the sheet shows it to the player. */
+  explanation: z.string().trim().min(1),
+});
+
+/** Custom code for what no ready-made attribute covers. Each hook's code must at least be valid JavaScript. */
+export const CustomCodeSchema = z
+  .object({ atkAdd: CodeHookSchema.optional(), atkCalc: CodeHookSchema.optional(), spellAdd: CodeHookSchema.optional(), spellCalc: CodeHookSchema.optional() })
+  .superRefine((c, ctx) => {
+    for (const hook of Object.keys(CODE_HOOKS) as CodeHookName[]) {
+      const h = c[hook];
+      if (!h) continue;
+      try {
+        new Function(...CODE_HOOKS[hook], h.code);
+      } catch (e) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [hook, 'code'], message: `${hook} code is not valid JavaScript: ${(e as Error).message}` });
+      }
+    }
+  })
+  .optional();
+
 /** How often a granted spell can be cast, and how the sheet marks it in the first column of the spell list. */
 export const SPELL_FREQUENCIES = {
   'at will': 'atwill',
@@ -99,6 +135,7 @@ export const FeatureSchema = z.object({
   spells: z.array(SpellGrantSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
+  code: CustomCodeSchema,
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
@@ -106,6 +143,7 @@ export const PactSchema = z.object({
   name: z.string().trim().regex(/^Pact of /, 'a pact name starts with "Pact of "'),
   description: z.array(z.string().trim().min(1)).min(1),
   mechanics: MechanicsSchema,
+  code: CustomCodeSchema,
 });
 
 /** Official pact boons a new invocation may require (2014 rules). */
@@ -118,6 +156,7 @@ export const InvocationSchema = z.object({
   spells: z.array(SpellGrantSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
+  code: CustomCodeSchema,
   prerequisites: z
     .object({
       /** Minimum warlock level; invocations are first gained at level 2. */

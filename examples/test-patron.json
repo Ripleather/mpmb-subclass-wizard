@@ -49,6 +49,12 @@
         "skills": [
           "Intimidation"
         ]
+      },
+      "code": {
+        "atkAdd": {
+          "code": "if (v.WeaponName == \"eldritch blast\") {\n\tfields.Description += (fields.Description ? \"; \" : \"\") + \"Target glows (Test Gift)\";\n}",
+          "explanation": "My Eldritch Blast makes its target glow"
+        }
       }
     },
     {
@@ -89,6 +95,12 @@
         "saveAdvantages": [
           "charmed"
         ]
+      },
+      "code": {
+        "spellCalc": {
+          "code": "if (type == \"dc\") return 1;",
+          "explanation": "I add +1 to the saving throw DCs of my spells"
+        }
       }
     },
     {
@@ -139,6 +151,12 @@
         "armorClass": {
           "bonus": 1,
           "note": "Test Mastery"
+        }
+      },
+      "code": {
+        "spellAdd": {
+          "code": "if (spellKey == \"fly\") {\n\tspellObj.description += \"; +10 ft (Test Mastery)\";\n\treturn true;\n}",
+          "explanation": "My Fly spell grants 10 ft more flying speed"
         }
       }
     }
@@ -211,7 +229,13 @@
           "range": "300 ft",
           "changes": "The range of Eldritch Blast is 300 ft"
         }
-      ]
+      ],
+      "code": {
+        "atkCalc": {
+          "code": "if (v.WeaponName == \"eldritch blast\") output.extraDmg += 2;",
+          "explanation": "My Eldritch Blast deals 2 extra damage"
+        }
+      }
     },
     {
       "name": "Test Chain Link",
