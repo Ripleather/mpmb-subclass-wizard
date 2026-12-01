@@ -5,6 +5,7 @@ import { createMpmbSim } from './sim/mpmb-sim.mjs';
 import { readDesign, renderMpmbV13 } from '../src/render/mpmb-v13.js';
 import { SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES } from '../src/classes.js';
+import { all, mechanicsOnSheet } from './sheet-checks.js';
 
 const mpmbDir = process.env.MPMB_DIR!;
 const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../examples/test-patron.json', import.meta.url), 'utf8'));
@@ -326,6 +327,12 @@ describe('everything together', () => {
     expect(spell('misty step').time).toBe('1 rea');
     expect(spell('eldritch blast').range).toBe('300 ft');
     expect(spell('hex').range).toBe('60 ft');
+
+    const owners = [...testPatron.features, ...(testPatron.pacts ?? []), ...(testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')];
+    for (const o of owners.filter((x) => x.mechanics)) {
+      const seen = mechanicsOnSheet(sim, o.name, o.mechanics!);
+      expect(seen, `${o.name} mechanics at level 20`).toEqual(all(seen, true));
+    }
   });
 });
 
@@ -337,5 +344,48 @@ describe('invocation menu grouping', () => {
     expect(submenuOf('Test Chain Link')).toBe('[improves Pact of the Chain]');
     expect(submenuOf('Test Whisper')).toBe('[The Test Patron only]');
     expect(submenuOf('Test Spark')).toBeUndefined();
+  });
+});
+
+describe('generated feature mechanics', () => {
+  it('puts each feature\'s mechanics on the sheet from its level on, and removes them below it', () => {
+    const { sim } = imported(testPatron);
+    const withMechanics = testPatron.features.filter((f) => f.mechanics);
+    expect(withMechanics.length).toBeGreaterThan(2);
+    for (const level of [1, 5, 6, 9, 10, 13, 14, 20, 13, 9, 5]) {
+      const r = sim.applyClass(`Test Patron Warlock ${level}`);
+      expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);
+      for (const f of withMechanics) {
+        const seen = mechanicsOnSheet(sim, f.name, f.mechanics!);
+        expect(seen, `${f.name} at level ${level}`).toEqual(all(seen, f.level <= level));
+      }
+    }
+  });
+
+  it('puts a pact\'s mechanics on the sheet once the pact is chosen', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 3');
+    const pact = testPatron.pacts![0];
+    const before = mechanicsOnSheet(sim, pact.name, pact.mechanics!);
+    expect(before).toEqual(all(before, false));
+    const e = sim.classFeatureMenu('warlock', 'pact boon').entries.find((x: any) => x.name.startsWith(pact.name));
+    expect(sim.chooseClassFeatureOption(e.selection).console).toEqual([]);
+    const after = mechanicsOnSheet(sim, pact.name, pact.mechanics!);
+    expect(after).toEqual(all(after, true));
+  });
+
+  it('puts an invocation\'s mechanics on the sheet once it is chosen', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    const pactEntry = sim.classFeatureMenu('warlock', 'pact boon').entries.find((x: any) => x.name.startsWith('Pact of the Test'));
+    sim.chooseClassFeatureOption(pactEntry.selection);
+    for (const inv of (testPatron.invocations ?? []).filter((i) => i.mechanics)) {
+      const before = mechanicsOnSheet(sim, inv.name, inv.mechanics!);
+      expect(before, `${inv.name} before`).toEqual(all(before, false));
+      const e = sim.classFeatureMenu('warlock', 'eldritch invocations').entries.find((x: any) => x.name.startsWith(inv.name));
+      expect(sim.chooseClassFeatureOption(e.selection).console).toEqual([]);
+      const after = mechanicsOnSheet(sim, inv.name, inv.mechanics!);
+      expect(after, `${inv.name} after`).toEqual(all(after, true));
+    }
   });
 });

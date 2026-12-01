@@ -47,7 +47,7 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
   const fields = new Map();
   const field = (name) => {
     if (!fields.has(name)) {
-      const store = { value: FIELD_DEFAULTS[name] ?? '', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: 0, rect: [0, 0, 0, 0] };
+      const store = { value: FIELD_DEFAULTS[name] ?? '', defaultValue: FIELD_DEFAULTS[name] ?? '', type: 'text', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: 0, rect: [0, 0, 0, 0] };
       fields.set(name, new Proxy(store, {
         get: (t, p) => (p in t ? t[p] : p === Symbol.toPrimitive ? undefined : anyStub()),
         set: (t, p, v) => { t[p] = v; return true; },
@@ -65,7 +65,15 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
     util: { printf: (...a) => a.join(' '), printd: () => '' },
     event: {},
     info: { SheetVersion: sheetVersion, SheetType: 'Colorful Letter' },
-    getField: field, bookmarkRoot: anyStub(), calculateNow: () => {}, resetForm: () => {}, numPages: 10, getTemplate: () => anyStub(),
+    getField: field, bookmarkRoot: anyStub(), calculateNow: () => {},
+    // Acrobat's resetForm(): back to the default value for the named fields and their children, or for all fields
+    resetForm: (names) => {
+      const targets = names === undefined || names === null ? null : [].concat(names).map(String);
+      for (const [name, f] of fields) {
+        if (targets && !targets.some((t) => name === t || name.startsWith(t + '.'))) continue;
+        f.value = FIELD_DEFAULTS[name] ?? '';
+      }
+    }, numPages: 10, getTemplate: () => anyStub(),
     display: { visible: 0, hidden: 1, noPrint: 2, noView: 3 },
     color: { black: ['G', 0], white: ['G', 1], transparent: ['T'], red: ['RGB', 1, 0, 0], blue: ['RGB', 0, 0, 1], gray: ['G', 0.5], ltGray: ['G', 0.75], dkGray: ['G', 0.25] },
     style: {}, border: { s: 'solid', d: 'dashed', b: 'beveled', i: 'inset', u: 'underline' }, font: {}, highlight: {}, position: {},
@@ -146,6 +154,16 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
     /** The entries a class currently adds to the "Bonus Spells" section of the spell selection, by feature. */
     bonusSpells(classKey) {
       return JSON.parse(run(`JSON.stringify(CurrentSpells[${JSON.stringify(classKey)}] ? CurrentSpells[${JSON.stringify(classKey)}].bonus || {} : {})`));
+    },
+    /** All form fields that hold a non-empty value, by name. */
+    fieldValues() {
+      const out = {};
+      for (const [name, f] of fields) if (f.value !== '' && f.value !== undefined && f.value !== null) out[name] = f.value;
+      return out;
+    },
+    /** The character's proficiencies, resistances, senses and the like, as the sheet tracks them (CurrentProfs). */
+    profs() {
+      return JSON.parse(run('JSON.stringify(CurrentProfs)'));
     },
     /** Runs code inside the sheet; for diagnostics. */
     evaluate(code) { return run(code); },

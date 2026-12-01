@@ -1,6 +1,39 @@
 import { z } from 'zod';
 import { CLASS_FRAMES } from './classes.js';
 
+const ABILITY = z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']);
+export const SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival'] as const;
+export const DAMAGE_TYPES = ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'] as const;
+const ABILITY_NAMES = { Str: 'Strength', Dex: 'Dexterity', Con: 'Constitution', Int: 'Intelligence', Wis: 'Wisdom', Cha: 'Charisma' } as const;
+export { ABILITY_NAMES };
+
+/** The everyday mechanics a feature, pact or invocation puts on the sheet. */
+export const MechanicsSchema = z
+  .object({
+    /** What it takes to use, as listed in the sheet's action sections. */
+    action: z.enum(['action', 'bonus action', 'reaction']).optional(),
+    /** Limited uses, listed under Limited Features. */
+    uses: z
+      .object({
+        count: z.union([z.number().int().min(1).max(20), z.literal('proficiency bonus'), z.object({ abilityModifier: ABILITY })]),
+        recovery: z.enum(['short rest', 'long rest', 'dawn']),
+      })
+      .optional(),
+    armor: z.array(z.enum(['light', 'medium', 'heavy', 'shields'])).optional(),
+    weapons: z.object({ simple: z.boolean().optional(), martial: z.boolean().optional(), other: z.array(z.string().trim().min(1)).optional() }).optional(),
+    skills: z.array(z.enum(SKILLS)).optional(),
+    saves: z.array(ABILITY).optional(),
+    tools: z.array(z.string().trim().min(1)).optional(),
+    languages: z.array(z.string().trim().min(1)).optional(),
+    resistances: z.array(z.enum(DAMAGE_TYPES)).optional(),
+    /** Things the character has advantage on saving throws against, e.g. "charmed". */
+    saveAdvantages: z.array(z.string().trim().min(1)).optional(),
+    vision: z.array(z.object({ type: z.string().trim().min(1), range: z.number().int().min(0).max(1000) })).optional(),
+    speed: z.array(z.object({ mode: z.enum(['walk', 'fly', 'swim', 'climb', 'burrow']), change: z.string().trim().regex(/^(\+\d+|\d+|walk)$/, '"+10", "30" or "walk"') })).optional(),
+    armorClass: z.object({ bonus: z.number().int().min(-5).max(10), note: z.string().trim().min(1) }).optional(),
+  })
+  .optional();
+
 /** How often a granted spell can be cast, and how the sheet marks it in the first column of the spell list. */
 export const SPELL_FREQUENCIES = {
   'at will': 'atwill',
@@ -65,12 +98,14 @@ export const FeatureSchema = z.object({
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
+  mechanics: MechanicsSchema,
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */
 export const PactSchema = z.object({
   name: z.string().trim().regex(/^Pact of /, 'a pact name starts with "Pact of "'),
   description: z.array(z.string().trim().min(1)).min(1),
+  mechanics: MechanicsSchema,
 });
 
 /** Official pact boons a new invocation may require (2014 rules). */
@@ -82,6 +117,7 @@ export const InvocationSchema = z.object({
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
+  mechanics: MechanicsSchema,
   prerequisites: z
     .object({
       /** Minimum warlock level; invocations are first gained at level 2. */
