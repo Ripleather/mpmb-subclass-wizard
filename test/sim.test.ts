@@ -40,11 +40,11 @@ describe('MPMB simulation', () => {
 
   it('surfaces errors that only appear when the subclass is chosen on the sheet', () => {
     const sim = createMpmbSim({ mpmbDir });
-    const broken = lolth.replace('"subclassfeature1" : {', '"subclassfeature1" : { eval : function () { throw "boom"; },');
+    const broken = lolth.replace(/"subclassfeature1"\s*:\s*\{/, '"subclassfeature1" : { eval : function () { throw "boom"; },');
     expect(broken).not.toBe(lolth);
     expect(sim.importScript(broken).ok).toBe(true);
     const r = sim.applyClass('Lolth Warlock 3');
-    expect([r.error, ...r.alerts, ...r.console].join()).toMatch(/produced an error[\s\S]*boom/);
+    expect([r.error, ...r.alerts, ...r.console].join()).toMatch(/(produced an error|produces the error)[\s\S]*boom/); // v13 and v14 word it differently
   });
 
   it('class frames match MPMB\'s ClassList', () => {

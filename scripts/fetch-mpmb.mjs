@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const MPMB_REPO = 'https://github.com/morepurplemorebetter/MPMBs-Character-Record-Sheet';
-export const MPMB_TAG = process.env.MPMB_TAG || 'v13.2.3';
+export const MPMB_TAG = process.env.MPMB_TAG || 'v14.2.0';
 
 export function mpmbDir(tag = MPMB_TAG) {
   return path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '.cache', 'mpmb', tag);

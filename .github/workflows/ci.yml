@@ -8,6 +8,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mpmb: [v13.2.3, v14.2.0]
+    env:
+      MPMB_TAG: ${{ matrix.mpmb }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

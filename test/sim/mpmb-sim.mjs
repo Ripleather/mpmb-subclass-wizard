@@ -36,7 +36,7 @@ const FIELD_DEFAULTS = {
   'Unit System': 'imperial',
 };
 
-export function createMpmbSim({ mpmbDir, sheetVersion = '13.2.3' }) {
+export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = process.env.MPMB_SHEET_VERSION }) {
   if (!sourceCache.has(mpmbDir)) sourceCache.set(mpmbDir, loadSources(mpmbDir));
   const alerts = [];
   const consoleLog = [];
@@ -83,7 +83,10 @@ export function createMpmbSim({ mpmbDir, sheetVersion = '13.2.3' }) {
     importScript(source) {
       ctx.__script = source;
       const ok = run('RunUserScript(false, __script)') === true;
-      if (ok) run('spellsAfterUserScripts(true); getDynamicFindVariables();');
+      // v14 renamed the post-import step; run whichever this sheet version has, as the sheet itself does
+      if (ok) run(typeof ctx.setStuffAfterUserScripts === 'function'
+        ? 'setStuffAfterUserScripts(); getDynamicFindVariables();'
+        : 'spellsAfterUserScripts(true); getDynamicFindVariables();');
       return { ok, alerts: takeAlerts(), console: takeConsole() };
     },
     /** Enters a class string (e.g. "Test Patron Warlock 6") in the class field and applies the class features. */
