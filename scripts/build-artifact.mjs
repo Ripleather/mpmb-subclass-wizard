@@ -14,4 +14,7 @@ for (const f of sources) if (!fs.existsSync(f)) throw new Error(`${f} missing: r
 const sha = process.env.GITHUB_SHA ?? execSync('git rev-parse HEAD').toString().trim();
 execSync(`npx vite build --outDir ${out} --emptyOutDir`, { stdio: 'inherit', env: { ...process.env, GITHUB_SHA: sha } });
 execSync(`npx tsx scripts/extract-official.ts ${out}/content/official.json ${sources.map((s) => JSON.stringify(s)).join(' ')}`, { stdio: 'inherit' });
+// The attack calculator's data (to check examples of own attack code), from the same releases
+const attackSources = ['ListsSources.js', 'ListsClasses.js', 'ListsGear.js', 'ListsSpells.js'].map((f) => `${sheet}/${f}`).concat(wotc);
+execSync(`npx tsx scripts/extract-attack-data.ts ${out}/content/attack-data.json ${attackSources.map((s) => JSON.stringify(s)).join(' ')}`, { stdio: 'inherit' });
 console.log(fs.readdirSync(out, { recursive: true }).map((f) => `${f}  ${fs.statSync(path.join(out, String(f))).size}`).join('\n'));

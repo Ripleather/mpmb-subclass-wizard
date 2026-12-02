@@ -389,11 +389,49 @@ export const GENERAL_CODE = { eval: ['lvl', 'chc'], removeeval: ['lvl', 'chc'], 
 export type GeneralCodeName = keyof typeof GENERAL_CODE;
 export type CodeHookName = keyof typeof CODE_HOOKS;
 
+/**
+ * An example of what own attack code does (atkAdd, atkCalc): an attack as the player types it, the character, and
+ * what the attack row then shows compared with the same row without this code. The wizard checks each example with
+ * its attack calculator.
+ */
+export const AttackExampleSchema = z.object({
+  attack: z.string().trim().min(1),
+  /** The class level of the character. */
+  level: z.number().int().min(1).max(20),
+  /** Ability scores; the ones left out are 10. */
+  scores: z.object({ Str: z.number(), Dex: z.number(), Con: z.number(), Int: z.number(), Wis: z.number(), Cha: z.number() }).partial().optional(),
+  /** Spells and cantrips the class has chosen, by the sheet's name (lowercase), e.g. "fire bolt". */
+  spells: z.array(z.string().trim().min(1)).optional(),
+  /** Options the player picked in features with choices. */
+  choices: z.array(z.string().trim().min(1)).optional(),
+  expect: z
+    .object({
+      /** The code changes nothing on this row. */
+      unchanged: z.literal(true).optional(),
+      /** The description then contains this text. */
+      description: z.string().trim().min(1).optional(),
+      /** To hit is this much higher (lower when negative) than without the code. */
+      toHitChange: z.number().int().optional(),
+      /** The fixed part of the damage is this much higher (lower when negative) than without the code. */
+      damageBonusChange: z.number().int().optional(),
+      /** The whole damage then reads this, e.g. "1d10+3". */
+      damage: z.string().trim().min(1).optional(),
+      damageType: z.string().trim().min(1).optional(),
+      range: z.string().trim().min(1).optional(),
+      /** The ability the attack then uses. */
+      ability: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']).optional(),
+    })
+    .refine((e) => Object.keys(e).length > 0, 'an example expects something'),
+});
+export type AttackExample = z.infer<typeof AttackExampleSchema>;
+
 const CodeHookSchema = z.object({
   /** The body of the function MPMB calls. */
   code: z.string().trim().min(1),
   /** What the code does, in words; the sheet shows it to the player. */
   explanation: z.string().trim().min(1),
+  /** Examples of what the code does to attacks; only for attack code (atkAdd, atkCalc). */
+  examples: z.array(AttackExampleSchema).min(1).optional(),
 });
 
 /** Custom code for what no ready-made attribute covers. Each hook's code must at least be valid JavaScript. */
@@ -408,6 +446,7 @@ export const CustomCodeSchema = z
     for (const hook of Object.keys(all) as (CodeHookName | GeneralCodeName)[]) {
       const h = c[hook];
       if (!h) continue;
+      if (h.examples && hook !== 'atkAdd' && hook !== 'atkCalc') ctx.addIssue({ code: z.ZodIssueCode.custom, path: [hook, 'examples'], message: `examples can only be checked for attack code (atkAdd, atkCalc), not for ${hook}` });
       try {
         new Function(...all[hook], h.code);
       } catch (e) {
