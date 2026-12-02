@@ -195,7 +195,20 @@
       "description": [
         "At 9th level, the test artificer gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "spellEffects": [
+          {
+            "spells": "all spells",
+            "classSpellsOnly": true,
+            "damage": {
+              "add": "1d6",
+              "oneRollOnly": true,
+              "diceRollsOnly": true
+            }
+          }
+        ]
+      }
     },
     {
       "name": "Artificer Test Feature 15",
