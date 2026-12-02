@@ -46,7 +46,41 @@
       "description": [
         "At 11th level, the test monk gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "attackEffects": [
+          {
+            "attacks": "unarmed strike",
+            "nameContains": [
+              "test flame"
+            ],
+            "damageDie": [
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "1d10",
+              "2d10",
+              "2d10",
+              "2d10",
+              "2d10"
+            ],
+            "damageType": "Fire",
+            "range": "Melee (15 ft reach)"
+          }
+        ]
+      }
     },
     {
       "name": "Monk Test Feature 17",

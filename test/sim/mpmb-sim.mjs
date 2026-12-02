@@ -69,14 +69,19 @@ const validateAction = (name) => FIELD_VALIDATE.find(([re]) => re.test(name))?.[
 const spawnedPage = (name) => { const m = /^P(\d+)\./.exec(name); return m ? Number(m[1]) : 0; };
 
 // Fields of the real PDF that are drop-down boxes and that MPMB sets by index (PickDropdown, currentValueIndices):
-// the ability of an attack row.
+// the ability and the damage type of an attack row.
 const FIELD_TYPES = [
   [/(^|\.)Attack\.\d+\.Mod$/, 'combobox'],
+  [/(^|\.)Attack\.\d+\.Damage Type$/, 'combobox'],
   [/^Spell DC \d Mod$/, 'combobox'],
 ];
 // The items of drop-downs whose value MPMB reads back as text: an ability save DC's ability on the 1st page.
 const FIELD_ITEMS = [
   [/^Spell DC \d Mod$/, ['', 'Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha', 'HoS']],
+  // The damage type of an attack row, in the order of MPMB's DamageTypes. The labels of the real drop-down are not in
+  // MPMB's code: these full names are assumed. Conditions the generator writes match the first letters only, so
+  // that an abbreviated label (such as "Bludgeon.") matches too.
+  [/(^|\.)Attack\.\d+\.Damage Type$/, ['', 'Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder']],
 ];
 // Tooltips of the real PDF that MPMB uses to remember settings: the skills are sorted alphabetically.
 const FIELD_USERNAMES = {
@@ -278,6 +283,9 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
         description: String(field('Attack.1.Description').value),
         damage: String(field('Attack.1.Damage').value),
         toHit: String(field('Attack.1.To Hit').value),
+        damageType: String(field('Attack.1.Damage Type').value),
+        range: String(field('Attack.1.Range').value),
+        mod: String(field('Attack.1.Mod').value),
       };
     },
     /**

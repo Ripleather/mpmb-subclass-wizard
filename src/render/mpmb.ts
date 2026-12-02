@@ -1,3 +1,4 @@
+import { attackEffectHooks, type HookCode } from './attackEffects.js';
 import { ABILITY_NAMES, CODE_HOOKS, GENERAL_CODE, type GeneralCodeName, type Items, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, classFrame } from '../classes.js';
 
@@ -322,7 +323,7 @@ type CustomCode = NonNullable<SubclassDesign['features'][number]['code']>;
 
 /** Custom code as MPMB calcChanges: each hook a function with the parameters MPMB passes, plus its explanation. */
 function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanics | undefined; className: string; owner: string }): string[] {
-  const hooks = c ? (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => c[h]) : [];
+
   const extra = hp?.m?.extraHp;
   const hpLines = extra
     ? [[
@@ -341,11 +342,18 @@ function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanic
         `${indent}},`,
       ])
     : [];
-  if (!hooks.length && !hpLines.length) return general;
-  if (!hooks.length) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`, ...general];
-  const body = hooks.map((h) => {
-    const code = c![h]!.code.split('\n').map((l) => `${indent}\t\t\t${l}`).join('\n');
-    return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(c![h]!.explanation)}`, `${indent}\t]`].join('\n');
+  // Code the generator writes for attack effects comes first; own code for the same hook follows in its own scope
+  const generated: Partial<Record<CodeHookName, HookCode>> = hp ? attackEffectHooks(hp.m?.attackEffects, hp.className, hp.owner) : {};
+  const parts = (h: CodeHookName): HookCode[] => [generated[h], c?.[h]].filter((x): x is HookCode => !!x);
+  const used = (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => parts(h).length);
+
+  if (!used.length && !hpLines.length) return general;
+  if (!used.length) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`, ...general];
+  const body = used.map((h) => {
+    const p = parts(h);
+    const lines = p.length === 1 ? p[0].code.split('\n') : p.flatMap((x) => ['(function () {', ...x.code.split('\n').map((l) => `\t${l}`), '})();']);
+    const code = lines.map((l) => `${indent}\t\t\t${l}`).join('\n');
+    return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(p.map((x) => x.explanation).join(' '))}`, `${indent}\t]`].join('\n');
   });
   return [`${indent}calcChanges : {`, [...body, ...hpLines].join(',\n'), `${indent}},`, ...general];
 }

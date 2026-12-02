@@ -68,6 +68,20 @@
         ],
         "saveNotes": [
           "Magic can't put me to sleep"
+        ],
+        "attackEffects": [
+          {
+            "attacks": "weapons",
+            "nameContains": [
+              "test gift"
+            ],
+            "notTwoHanded": true,
+            "ability": {
+              "use": "Cha",
+              "onlyIfHigher": true
+            },
+            "note": "Test Gift weapon"
+          }
         ]
       },
       "code": {

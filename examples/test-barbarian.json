@@ -47,6 +47,37 @@
         },
         "skills": [
           "Insight"
+        ],
+        "attackEffects": [
+          {
+            "attacks": "melee weapons",
+            "nameContains": [
+              "rage"
+            ],
+            "damage": [
+              0,
+              0,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4
+            ],
+            "note": "Test rage strike"
+          }
         ]
       },
       "spellChoices": [

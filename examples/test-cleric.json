@@ -81,7 +81,36 @@
       "description": [
         "At 8th level, the test cleric gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "attackEffects": [
+          {
+            "attacks": "weapons",
+            "note": [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +1d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage",
+              "Once per turn +2d8 thunder damage"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "Cleric Test Feature 17",
