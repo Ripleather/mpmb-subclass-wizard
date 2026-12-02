@@ -41,7 +41,7 @@ export function ExportStep({ t, draft, onGoTo, download, inArtifact = false }: {
   const first = draft.features.find((f) => f.level === Math.min(...draft.features.map((g) => g.level)))!;
   const report = `${ISSUES_URL}?${new URLSearchParams({
     title: `Problem with ${result.fileName}`,
-    body: 'Sheet version (v13 or v14):\nWhat I did:\nWhat the sheet showed:\n\n(Attach the .js file.)',
+    body: 'Sheet version:\nWhat I did:\nWhat the sheet showed:\n\n(Attach the .js file.)',
   })}`;
 
   return (

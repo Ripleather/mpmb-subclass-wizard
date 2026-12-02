@@ -5,7 +5,7 @@ An open-source wizard that turns a homebrew D&D 5e subclass into an add-on scrip
 that works 100% when imported into the sheet, made by people who design subclasses but don't write code.
 
 Status: step 5a of the build. The generator turns a subclass design into an MPMB script for the 2014 rules,
-tested against sheet versions v13.2.3 and v14.2.0. The wizard has its four steps (sketch, reference,
+tested against sheet version v14.2.0 (the 2014 rules line; older sheets are not supported). The wizard has its four steps (sketch, reference,
 level by level, export), saves work in the browser, and reopens files it exported. Writing features in your
 own words, with Claude turning them into mechanics, comes next.
 

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
-import { renderMpmbV13 } from '../src/render/mpmb-v13.js';
+import { renderMpmb } from '../src/render/mpmb.js';
 import { type Creature, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES, classFrame, type ClassKey } from '../src/classes.js';
 import { creatureProblems, evalMod, profBonus } from './sheet-checks.js';
-import { companionRuleKey } from '../src/render/mpmb-v13.js';
+import { companionRuleKey } from '../src/render/mpmb.js';
 
 const mpmbDir = process.env.MPMB_DIR!;
 const fixture = (name: string): SubclassDesign => SubclassDesignSchema.parse(JSON.parse(fs.readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')));
@@ -49,7 +49,7 @@ describe('companion pages in the MPMB simulation', () => {
 
   it('surfaces an error in a creature\'s code, with MPMB\'s own message', () => {
     const sim = createMpmbSim({ mpmbDir, withWotc: true });
-    const script = renderMpmbV13(fixture('test-ranger')).replace('var sz = ', 'throw "boom"; var sz = ');
+    const script = renderMpmb(fixture('test-ranger')).replace('var sz = ', 'throw "boom"; var sz = ');
     expect(sim.importScript(script).ok).toBe(true);
     const r = sim.applyClass('Test Stalker Ranger 3');
     expect([r.error, ...r.alerts, ...r.console].join()).toMatch(/boom/);
@@ -65,7 +65,7 @@ describe('generated creatures', () => {
     const design = fixture(name);
     it(`${name}: shows exactly the design's companion pages at every level, 1 to 20 and back down`, () => {
       const sim = sheetWithMods();
-      expect(sim.importScript(renderMpmbV13(design))).toEqual({ ok: true, alerts: [], console: [] });
+      expect(sim.importScript(renderMpmb(design))).toEqual({ ok: true, alerts: [], console: [] });
       const spellAbility = classFrame(design.className).abilitySave;
       // The test warlock's own code adds 1 to its spell save DCs (see its Test Ward feature)
       const dcBonus = design.className === 'warlock' ? 1 : 0;
@@ -112,7 +112,7 @@ describe('generated creatures', () => {
   it('gives a creature built like the Steel Defender exactly the companion page of the official Steel Defender, levels 1 to 20', () => {
     const ours = sheetWithMods();
     const official = sheetWithMods();
-    expect(ours.importScript(renderMpmbV13(fixture('test-artificer')))).toEqual({ ok: true, alerts: [], console: [] });
+    expect(ours.importScript(renderMpmb(fixture('test-artificer')))).toEqual({ ok: true, alerts: [], console: [] });
     for (let level = 1; level <= 20; level++) {
       clean(ours.applyClass(`Test Specialist Artificer ${level}`), `ours ${level}`);
       clean(official.applyClass(`Battle Smith Artificer ${level}`), `official ${level}`);
@@ -128,7 +128,7 @@ describe('generated creatures', () => {
     // The official drake sets its HP formula without forcing the update; ours updates it, so HP is checked against the rules instead.
     const ours = sheetWithMods();
     const official = sheetWithMods();
-    expect(ours.importScript(renderMpmbV13(fixture('test-ranger')))).toEqual({ ok: true, alerts: [], console: [] });
+    expect(ours.importScript(renderMpmb(fixture('test-ranger')))).toEqual({ ok: true, alerts: [], console: [] });
     for (const level of [...Array.from({ length: 20 }, (_, i) => i + 1), 11, 3]) {
       clean(ours.applyClass(`Test Stalker Ranger ${level}`), `ours ${level}`);
       clean(official.applyClass(`Drakewarden Ranger ${level}`), `official ${level}`);
@@ -150,7 +150,7 @@ describe('generated creatures of pacts and choices', () => {
 
   it('puts a pact\'s creature on a page with the special companion rules the design gives it, and clears it when the pact changes', () => {
     const sim = sheetWithMods();
-    sim.importScript(renderMpmbV13(patron));
+    sim.importScript(renderMpmb(patron));
     clean(sim.applyClass('Test Patron Warlock 3'), 'level 3');
     clean(sim.chooseClassFeatureOption(['warlock', 'pact boon', 'pact of the test']), 'choosing the pact');
     const page = pageOf(sim, wisp.name);
@@ -164,7 +164,7 @@ describe('generated creatures of pacts and choices', () => {
 
   it('offers a creature of a chosen option in the companion pages\' race list without adding a page', () => {
     const sim = sheetWithMods();
-    sim.importScript(renderMpmbV13(patron));
+    sim.importScript(renderMpmb(patron));
     clean(sim.applyClass('Test Patron Warlock 3'), 'level 3');
     const offered = () => JSON.parse(sim.evaluate('JSON.stringify(Object.keys(CreatureList).filter(function (k) { return CreatureList[k].name === ' + JSON.stringify(moth.name) + '; }))')).length;
     expect(offered()).toBe(0);
@@ -209,10 +209,10 @@ describe('creature design validation', () => {
   });
 
   it('keeps the design of every creature in the exported file', async () => {
-    const { readDesign } = await import('../src/render/mpmb-v13.js');
+    const { readDesign } = await import('../src/render/mpmb.js');
     for (const name of ['test-artificer', 'test-ranger', 'test-patron']) {
       const d = JSON.parse(fs.readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
-      expect(readDesign(renderMpmbV13(d)), name).toEqual(SubclassDesignSchema.parse(d));
+      expect(readDesign(renderMpmb(d)), name).toEqual(SubclassDesignSchema.parse(d));
     }
   });
 });
@@ -226,7 +226,7 @@ describe('generated companion rules', () => {
   /** A sheet with this class at a level, a new companion page, and the creatures its menu offers for companion rules. */
   function withMenu(design: SubclassDesign | null, cls: string, level: number) {
     const sim = sheetWithMods();
-    if (design) expect(sim.importScript(renderMpmbV13(design))).toEqual({ ok: true, alerts: [], console: [] });
+    if (design) expect(sim.importScript(renderMpmb(design))).toEqual({ ok: true, alerts: [], console: [] });
     clean(sim.applyClass(`${cls} ${level}`), `${cls} ${level}`);
     const prefix = sim.addCompanionPage();
     const menu = sim.companionMenu(prefix);
@@ -247,7 +247,7 @@ describe('generated companion rules', () => {
     const a = ours.offered(`${bond.name} (Test Stalker feature)`);
     expect(a.length).toBeGreaterThan(10);
     expect(a).toEqual(official.offered("Ranger's Companion (Beast Master feature)"));
-    // Worked out from the creature list itself: every undead the sheet knows (WotC v13 content has no Undead Thralls to compare with)
+    // Worked out from the creature list itself: every undead the sheet knows
     const thralls = withMenu(patron, 'Test Patron Warlock', 10);
     const undead = JSON.parse(thralls.sim.evaluate('JSON.stringify(Object.keys(CreatureList).filter(function (k) { var t = CreatureList[k].type; return !testSource(k, CreatureList[k], "creaExcl") && !(CurrentVars.extraCreatures && CurrentVars.extraCreatures[k]) && (isArray(t) ? t : [t]).some(function (x) { return /undead/i.test(x); }); }).map(function (k) { return [CreatureList[k].name].concat(CreatureList[k].nameAlt || []); }))')).flat().sort();
     expect(undead.length).toBeGreaterThan(5);
@@ -262,7 +262,7 @@ describe('generated companion rules', () => {
     expect(ourPage().creature.typeCompanion).toBe(companionRuleKey(ranger, bond.name));
     const state = (p: any) => {
       const f = p.fields;
-      // Damage is checked against the rules below: sheet v13 drops the wolf's Dex from the official rules' damage, ours keeps it
+      // Damage is checked against the rules below
       return { ac: p.ac, perAction: f['Comp.Use.Attack.perAction'], attacks: [1, 2, 3].map((i) => [f[`Comp.Use.Attack.${i}.To Hit`] ?? '', f[`Comp.Use.Attack.${i}.Description`] ?? '']), mods: Object.fromEntries(Object.entries(f).filter(([k]) => /^BlueText\.Comp\.Use\.(Skills|Ability)\..*Bonus$/.test(k))) };
     };
     for (const level of [...Array.from({ length: 18 }, (_, i) => i + 3), 11, 6, 3]) {
@@ -292,7 +292,7 @@ describe('generated companion rules', () => {
 
   it('applies the subclass\'s own companion rules to its own creature from the start', () => {
     const sim = sheetWithMods();
-    expect(sim.importScript(renderMpmbV13(ranger))).toEqual({ ok: true, alerts: [], console: [] });
+    expect(sim.importScript(renderMpmb(ranger))).toEqual({ ok: true, alerts: [], console: [] });
     const hawk = ranger.features[1].creatures![0];
     for (const level of [7, 11, 15]) {
       clean(sim.applyClass(`Test Stalker Ranger ${level}`), `level ${level}`);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
-import { renderMpmbV13 } from '../src/render/mpmb-v13.js';
+import { renderMpmb } from '../src/render/mpmb.js';
 import { SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES, CLASS_KEYS, classFrame, type ClassKey } from '../src/classes.js';
 import { all, expectedSlots, mechanicsOnSheet, slotsOnSheet, spellChoiceEntries, spellListProblems } from './sheet-checks.js';
@@ -38,7 +38,7 @@ describe('subclasses for every class of version 1', () => {
 
       it('imports with the WotC content loaded and shows exactly the features up to each level, 1 to 20, without errors', () => {
         const sim = createMpmbSim({ mpmbDir, withWotc: true });
-        expect(sim.importScript(renderMpmbV13(design))).toEqual({ ok: true, alerts: [], console: [] });
+        expect(sim.importScript(renderMpmb(design))).toEqual({ ok: true, alerts: [], console: [] });
         const words = design.name.replace(/^the\s+/i, '');
         for (let level = 1; level <= 20; level++) {
           const r = sim.applyClass(`${words} ${CLASS_FRAMES[cls].name} ${level}`);
@@ -61,7 +61,7 @@ describe('subclasses for every class of version 1', () => {
       if (choices.length) {
         it('offers each spell to pick from its feature\'s level on, from exactly the list the designer set', () => {
           const sim = createMpmbSim({ mpmbDir, withWotc: true });
-          sim.importScript(renderMpmbV13(design));
+          sim.importScript(renderMpmb(design));
           const words = design.name.replace(/^the\s+/i, '');
           for (let level = 1; level <= 20; level++) {
             sim.applyClass(`${words} ${CLASS_FRAMES[cls].name} ${level}`);
@@ -81,7 +81,7 @@ describe('subclasses for every class of version 1', () => {
       if (sc) {
         it('casts spells from the subclass level on: the spell slots of the rules, the chosen ability, the spells known and the chosen list', () => {
           const sim = createMpmbSim({ mpmbDir, withWotc: true });
-          sim.importScript(renderMpmbV13(design));
+          sim.importScript(renderMpmb(design));
           const words = design.name.replace(/^the\s+/i, '');
           const ability = { Int: 4, Wis: 5, Cha: 6 }[sc.ability];
           // The class's own save DC stays on the 1st page; a class without one shows the spell save DC there.
@@ -108,7 +108,7 @@ describe('subclasses for every class of version 1', () => {
     const design = fixture('fighter');
     const ours = createMpmbSim({ mpmbDir, withWotc: true });
     const official = createMpmbSim({ mpmbDir, withWotc: true });
-    expect(ours.importScript(renderMpmbV13(design))).toEqual({ ok: true, alerts: [], console: [] });
+    expect(ours.importScript(renderMpmb(design))).toEqual({ ok: true, alerts: [], console: [] });
     const state = (sim: any, cls: string) => {
       const cs = JSON.parse(sim.evaluate('JSON.stringify(CurrentSpells.fighter || null)'));
       if (!cs) return { slots: slotsOnSheet(sim), spellcasting: null };

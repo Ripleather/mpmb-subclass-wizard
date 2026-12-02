@@ -328,7 +328,6 @@ function creatureLines(c: Creature, src: string, className: string, ruleKey: (r:
       `range : ${str(a.range)}`,
       `description : ${str(a.description)}`,
       ...(a.toHit || a.damageBonus ? [`modifiers : [${str(a.toHit ?? '')}, ${str(a.damageBonus ?? '')}]`] : []),
-      // Always explicit: sheet v13 drops the ability modifier from the damage of an attack with modifiers but no abilitytodamage
       `abilitytodamage : ${a.abilityToDamage}`,
       ...(a.masterSpellAttack ? [`useSpellMod : ${cls}`] : []),
       ...(a.saveDC ? ['dc : true'] : []),
@@ -502,8 +501,7 @@ function companionTemplateLines(t: Template, design: SubclassDesign, src: string
           `\t\tif (!objCrea.attacks) return;`,
           `\t\tfor (var i = 0; i < objCrea.attacks.length; i++) {`,
           `\t\t\tvar oAtk = objCrea.attacks[i];`,
-          `\t\t\t// Sheet v13 drops the ability modifier from the damage of an attack with modifiers but no abilitytodamage;`,
-          `\t\t\t// set it to what the attack means (an old-style third modifier, else true)`,
+          `\t\t\t// Set abilitytodamage to what the attack means (an old-style third modifier, else true), as sheet versions differ on a missing one`,
           `\t\t\tif (oAtk.abilitytodamage === undefined) oAtk.abilitytodamage = oAtk.modifiers && oAtk.modifiers.length > 2 && oAtk.modifiers[2] !== "" ? !!oAtk.modifiers[2] : true;`,
           `\t\t\tif (!oAtk.modifiers) oAtk.modifiers = ["", ""];`,
           ...(ab.toHit ? [`\t\t\toAtk.modifiers[0] = oAtk.modifiers[0] ? oAtk.modifiers[0] + "+" + ${str(ab.toHit)} : ${str(ab.toHit)};`] : []),
@@ -582,8 +580,8 @@ function newSpellLines(s: NewSpell, src: string): string[] {
 
 const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
-/** Renders a subclass design to an MPMB v13 add-on script (2014 rules). */
-export function renderMpmbV13(input: SubclassDesign, today = new Date()): string {
+/** Renders a subclass design to an MPMB add-on script for sheet v14 (2014 rules). */
+export function renderMpmb(input: SubclassDesign, today = new Date()): string {
   const design = SubclassDesignSchema.parse(input);
   const frame = CLASS_FRAMES[design.className];
   const src = design.source.abbreviation.toUpperCase();
@@ -638,7 +636,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
     designBlock(design),
     ``,
     `var iFileName = ${str(`${frame.name} - ${design.name}.js`)};`,
-    `RequiredSheetVersion("13");`,
+    `RequiredSheetVersion("14.2.0");`,
     ``,
     `SourceList[${str(src)}] = {`,
     `\tname : ${str(design.source.name)},`,

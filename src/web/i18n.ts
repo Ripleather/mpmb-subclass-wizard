@@ -114,7 +114,7 @@ const en = {
     declined: 'The download was cancelled. Press the button again to save the file.',
     failed: 'The file could not be saved here.',
     checklist: (name: string, cls: string, first: string, level: number, addOn: boolean) => [
-      'Open your MPMB sheet (v13 or v14) in Adobe Acrobat, with the content you normally use loaded.',
+      'Open your MPMB sheet (v14.2.0 or newer) in Adobe Acrobat, with the content you normally use loaded.',
       ...(addOn ? [`The ${cls} class is an add-on: load the WotC content in the sheet before you import this file.`] : []),
       'Import the file with "Add Extra Materials".',
       `Type "${name} ${cls} ${level}" in the class field. The sheet shows ${first}.`,
@@ -246,7 +246,7 @@ const nl: Texts = {
     declined: 'De download is geannuleerd. Druk opnieuw op de knop om het bestand op te slaan.',
     failed: 'Het bestand kon hier niet worden opgeslagen.',
     checklist: (name, cls, first, level, addOn) => [
-      'Open je MPMB-sheet (v13 of v14) in Adobe Acrobat, met de content geladen die je normaal gebruikt.',
+      'Open je MPMB-sheet (v14.2.0 of nieuwer) in Adobe Acrobat, met de content geladen die je normaal gebruikt.',
       ...(addOn ? [`De class ${cls} is een add-on: laad de WotC-content in de sheet voordat je dit bestand importeert.`] : []),
       'Importeer het bestand met "Add Extra Materials".',
       `Typ "${name} ${cls} ${level}" in het class-veld. De sheet toont ${first}.`,

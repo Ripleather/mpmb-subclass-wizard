@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
-import { renderMpmbV13 } from '../src/render/mpmb-v13.js';
+import { renderMpmb } from '../src/render/mpmb.js';
 import { SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { clearWork, emptyDraft, emptyFeature, exportScript, loadWork, openScript, problems, saveWork } from '../src/wizard/draft.js';
 
@@ -17,7 +17,7 @@ function memoryStorage(): Storage {
 
 describe('reopening an exported file', () => {
   it('gives back the full design, and exporting it again gives the same file', () => {
-    const file = renderMpmbV13(testPatron, today);
+    const file = renderMpmb(testPatron, today);
     const opened = openScript(file);
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
@@ -27,7 +27,7 @@ describe('reopening an exported file', () => {
   });
 
   it('still opens after an editor changed the line endings to Windows style', () => {
-    const opened = openScript(renderMpmbV13(testPatron, today).replace(/\n/g, '\r\n'));
+    const opened = openScript(renderMpmb(testPatron, today).replace(/\n/g, '\r\n'));
     expect(opened.ok && opened.draft).toEqual(SubclassDesignSchema.parse(testPatron));
   });
 
@@ -36,7 +36,7 @@ describe('reopening an exported file', () => {
   });
 
   it('says so when the design in a file is damaged', () => {
-    const file = renderMpmbV13(testPatron, today).replace('"schemaVersion": 1', '"schemaVersion": 1,,');
+    const file = renderMpmb(testPatron, today).replace('"schemaVersion": 1', '"schemaVersion": 1,,');
     expect(openScript(file)).toMatchObject({ ok: false, reason: 'damaged' });
   });
 });
@@ -44,7 +44,7 @@ describe('reopening an exported file', () => {
 describe('editing in the wizard', () => {
   // The cumulative test subclass, opened from its file, edited the way the wizard edits, exported and checked in the sheet.
   function editedTestPatron() {
-    const opened = openScript(renderMpmbV13(testPatron, today));
+    const opened = openScript(renderMpmb(testPatron, today));
     if (!opened.ok) throw new Error('could not open');
     const d = opened.draft;
     const features = d.features.map((f) => (f.name === 'Test Ward' ? { ...f, description: [...f.description, '', 'Edited in the wizard', ''] } : f));

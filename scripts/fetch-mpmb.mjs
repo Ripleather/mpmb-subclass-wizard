@@ -11,7 +11,6 @@ export const MPMB_TAG = process.env.MPMB_TAG || 'v14.2.0';
 // Each release of the imports repository targets one sheet version.
 export const WOTC_REPO = 'https://github.com/safety-orange/Imports-for-MPMB-s-Character-Sheet';
 export const WOTC_FOR_SHEET = {
-  'v13.2.3': { tag: 'v1.10.1', file: 'WotC material/all_WotC_published.js' },
   'v14.2.0': { tag: 'v2.1.0', file: 'WotC 5e/all_WotC_5e_published.js' },
 };
 
