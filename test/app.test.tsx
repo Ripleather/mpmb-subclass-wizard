@@ -35,6 +35,7 @@ function setup(opts: { storage?: Storage; loadScripts?: () => Promise<string[]>;
 
 const type = (label: string | RegExp, value: string, index = 0) => fireEvent.input(screen.getAllByLabelText(label)[index], { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const hitsList = () => within(document.getElementById('reference-hits')!).queryAllByRole('listitem');
 const step = (name: string) => fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: new RegExp(name) }));
 
 async function openFile(content: string, name = 'Warlock - The Test Patron.js') {
@@ -53,10 +54,15 @@ describe('the wizard', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sketch the subclass');
 
     click(/Next: Reference/);
-    await screen.findByRole('radio', { name: /the Hexblade/ });
-    expect((screen.getByRole('radio', { name: /No reference/ }) as HTMLInputElement).checked).toBe(true);
+    await screen.findByLabelText('Search');
+    // No reference until the builder picks one, and no long list: hits appear while typing
+    expect(screen.getByText(/No reference chosen/)).toBeTruthy();
+    expect(document.getElementById('reference-hits')).toBeNull();
     type('Search', 'nothing like this');
     expect(screen.getByText('No official subclass matches this search.')).toBeTruthy();
+    type('Search', 'domain');
+    expect(hitsList()).toHaveLength(8);
+    expect(screen.getByText(/more\. Type more to narrow it down\./)).toBeTruthy();
 
     step('Export');
     expect(screen.getByText('The subclass has no name.')).toBeTruthy();
@@ -97,13 +103,16 @@ describe('the wizard', () => {
     expect((screen.getByLabelText('Concept and theme') as HTMLTextAreaElement).value).toBe(testPatron.concept);
 
     step('Reference');
-    const hexblade = (await screen.findByRole('radio', { name: /the Hexblade/ })) as HTMLInputElement;
-    expect(hexblade.checked).toBe(true);
+    // The chosen reference shows alone, with a way to change it
+    expect((await screen.findByText("Warlock, Xanathar's Guide to Everything")).closest('.chosen')!.textContent).toMatch(/the Hexblade/);
+    click('Choose another');
     // Balance is judged across classes, so the reference may come from any class
-    expect(screen.getByRole('radio', { name: /Twilight Domain.*Cleric/ })).toBeTruthy();
+    type('Search', 'twilight');
+    expect(screen.getByRole('button', { name: /Twilight Domain.*Cleric/ })).toBeTruthy();
     type('Search', 'stars druid');
-    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['No reference', "Circle of the StarsDruid, Tasha's Cauldron of Everything", "the HexbladeWarlock, Xanathar's Guide to Everything"]);
-    fireEvent.click(screen.getByRole('radio', { name: /Circle of the Stars/ }));
+    expect(hitsList().map((b) => b.textContent)).toEqual(["Circle of the StarsDruid, Tasha's Cauldron of Everything"]);
+    fireEvent.click(screen.getByRole('button', { name: /Circle of the Stars/ }));
+    expect(screen.getByText("Druid, Tasha's Cauldron of Everything").closest('.chosen')).toBeTruthy();
 
     step('Level by level');
     // The chosen reference is shown at every level; the druid's level 2 features under level 1, where the warlock has reached them
@@ -243,7 +252,9 @@ describe('the wizard', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not be loaded/);
     fail = false;
     click('Try again');
-    await screen.findByRole('radio', { name: /the Hexblade/ });
+    await screen.findByLabelText('Search');
+    type('Search', 'hexblade');
+    expect(screen.getByRole('button', { name: /the Hexblade/ })).toBeTruthy();
   });
 
   it('speaks Dutch when asked, and the sheet text stays English', async () => {

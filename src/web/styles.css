@@ -80,6 +80,15 @@ input.short { width: 10rem; }
 .start-actions { display: grid; gap: 0.75rem; max-width: 28rem; margin-top: 2rem; }
 
 /* Reference */
+.chosen { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 1rem; }
+.chosen p { margin: 0; }
+.chosen-label { font-size: 0.9rem; color: var(--accent-ink); }
+.chosen .choice-name { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
+.chosen-actions { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; flex-wrap: wrap; }
+.hits { margin: -0.4rem 0 1rem; }
+.hits ul { list-style: none; margin: 0 0 0.4rem; padding: 0; display: grid; gap: 0.4rem; }
+.hit { width: 100%; }
+.hit .choice-source { color: var(--muted); font-size: 0.9rem; }
 .choices { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.4rem; }
 .choice { display: grid; grid-template-columns: auto 1fr; column-gap: 0.75rem; align-items: baseline; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
