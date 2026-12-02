@@ -1,4 +1,4 @@
-import { ABILITY_NAMES, CODE_HOOKS, type Items, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { ABILITY_NAMES, CODE_HOOKS, GENERAL_CODE, type GeneralCodeName, type Items, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, classFrame } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -254,6 +254,9 @@ function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
     if (a.maximum) line('scoresMaximum', six(a.maximum));
     if (a.text) line('scorestxt', str(a.text));
   }
+  if (m.extraClassChoices?.length) {
+    line('bonusClassExtrachoices', `[${m.extraClassChoices.map((x) => `{ "class" : ${str(x.className)}, ${x.subclass ? `subclass : ${str(x.subclass.toLowerCase())}, ` : ''}feature : ${str(x.feature.toLowerCase())}, bonus : ${x.count} }`).join(', ')}]`);
+  }
   if (m.notes?.length) {
     line('toNotesPage', `[${m.notes.map((n) => `{ name : ${str(n.name)}, note : ${list(n.lines)}${n.onThirdPage ? ', page3notes : true' : ''} }`).join(', ')}]`);
   }
@@ -329,13 +332,22 @@ function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanic
         `${indent}\t}`,
       ].join('\n')]
     : [];
-  if (!hooks.length && !hpLines.length) return [];
-  if (!c) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`];
+  // General code (eval, removeeval, changeeval) sits on the feature itself; the explanation goes along as a comment
+  const general = c
+    ? (Object.keys(GENERAL_CODE) as GeneralCodeName[]).filter((g) => c[g]).flatMap((g) => [
+        `${indent}// ${c[g]!.explanation.replace(/\*\//g, '* /').replace(/[\r\n]+/g, ' ')}`,
+        `${indent}${g} : function (${GENERAL_CODE[g].join(', ')}) {`,
+        ...c[g]!.code.split('\n').map((l) => `${indent}\t${l}`),
+        `${indent}},`,
+      ])
+    : [];
+  if (!hooks.length && !hpLines.length) return general;
+  if (!hooks.length) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`, ...general];
   const body = hooks.map((h) => {
-    const code = c[h]!.code.split('\n').map((l) => `${indent}\t\t\t${l}`).join('\n');
-    return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(c[h]!.explanation)}`, `${indent}\t]`].join('\n');
+    const code = c![h]!.code.split('\n').map((l) => `${indent}\t\t\t${l}`).join('\n');
+    return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(c![h]!.explanation)}`, `${indent}\t]`].join('\n');
   });
-  return [`${indent}calcChanges : {`, [...body, ...hpLines].join(',\n'), `${indent}},`];
+  return [`${indent}calcChanges : {`, [...body, ...hpLines].join(',\n'), `${indent}},`, ...general];
 }
 
 const SIZE_NUMBER: Record<Creature['size'], number> = { Gargantuan: 0, Huge: 1, Large: 2, Medium: 3, Small: 4, Tiny: 5 };
@@ -662,6 +674,13 @@ function companionTemplateLines(t: Template, design: SubclassDesign, src: string
   ];
 }
 
+/** The options a player can pick from the menu: all but those the sheet gives automatically. */
+function extraChoicesMenu(x: NonNullable<SubclassDesign['features'][number]['extraChoices']>): string[] {
+  const auto = new Set((x.automatic ?? []).map((a) => a.option.toLowerCase()));
+  const inMenu = x.options.filter((o) => !auto.has(o.name.toLowerCase()));
+  return inMenu.length ? [`\t\t\textrachoices : [${inMenu.map((o) => str(o.name)).join(', ')}],`] : [];
+}
+
 /** The attributes that bring creatures: their stat blocks (creatureOptions) and the companion pages to fill (creaturesAdd). */
 function creaturesLines(creatures: Creature[] | undefined, src: string, design: SubclassDesign, indent: string): string[] {
   if (!creatures?.length) return [];
@@ -775,6 +794,30 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
             ]
           : []),
         ...(choiceNames.length ? [`\t\t\tchoices : [${choiceNames.map(str).join(', ')}],`] : []),
+        ...(f.extraChoices
+          ? [
+              ...extraChoicesMenu(f.extraChoices),
+              `\t\t\textraname : ${str(f.extraChoices.name)},`,
+              ...(f.extraChoices.count !== undefined ? [`\t\t\textraTimes : ${Array.isArray(f.extraChoices.count) ? `[${f.extraChoices.count.join(', ')}]` : f.extraChoices.count},`] : []),
+              ...(f.extraChoices.automatic?.length
+                ? [`\t\t\tautoSelectExtrachoices : [${f.extraChoices.automatic.map((a) => `{ extrachoice : ${str(a.option.toLowerCase())}${a.level ? `, minlevel : ${a.level}` : ''} }`).join(', ')}],`]
+                : []),
+              ...f.extraChoices.options.flatMap((o) => [
+                `\t\t\t${str(o.name.toLowerCase())} : {`,
+                `\t\t\t\tname : ${str(o.name)},`,
+                `\t\t\t\tsource : [[${str(src)}, 0]],`,
+                ...(o.level && o.level > f.level ? [`\t\t\t\tminlevel : ${o.level},`] : []),
+                ...spellcastingBonusLines(o.name, o.spells, o.spellChoices, '\t\t\t\t'),
+                ...spellChangesLines(o.spellChanges, '\t\t\t\t'),
+                ...mechanicsLines(o.mechanics, '\t\t\t\t'),
+                ...itemsLines(o.items, src, design.className, '\t\t\t\t'),
+                ...codeLines(o.code, '\t\t\t\t', { m: o.mechanics, className: design.className, owner: o.name }),
+                ...creaturesLines(o.creatures, src, design, '\t\t\t\t'),
+                ...descLines(o.description, '\t\t\t\t'),
+                `\t\t\t},`,
+              ]),
+            ]
+          : []),
         ...(f.choices ?? []).flatMap((c) => [
           `\t\t\t${str(c.name.toLowerCase())} : {`,
           `\t\t\t\tname : ${str(c.name)},`,
