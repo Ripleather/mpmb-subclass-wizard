@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "cleric",
+  "name": "Test Domain",
+  "concept": "Test subclass for the Cleric: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "expandedSpells": [
+    "bless",
+    "cure wounds",
+    "lesser restoration",
+    "spiritual weapon",
+    "beacon of hope",
+    "revivify",
+    "death ward",
+    "guardian of faith",
+    "mass cure wounds",
+    "raise dead"
+  ],
+  "features": [
+    {
+      "name": "Cleric Test Feature 1",
+      "level": 1,
+      "description": [
+        "At 1th level, the test cleric gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Cleric Test Feature 2",
+      "level": 2,
+      "description": [
+        "At 2th level, the test cleric gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Cleric Test Feature 6",
+      "level": 6,
+      "description": [
+        "At 6th level, the test cleric gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Cleric Test Feature 8",
+      "level": 8,
+      "description": [
+        "At 8th level, the test cleric gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Cleric Test Feature 17",
+      "level": 17,
+      "description": [
+        "At 17th level, the test cleric gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}

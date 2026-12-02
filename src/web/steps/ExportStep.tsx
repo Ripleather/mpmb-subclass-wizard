@@ -2,12 +2,14 @@ import { useState } from 'preact/hooks';
 import { CLASS_FRAMES } from '../../classes.js';
 import { exportScript, type Draft, type StepNumber } from '../../wizard/draft.js';
 import type { Texts } from '../i18n.js';
+import type { Platform } from '../platform.js';
 
 export const ISSUES_URL = 'https://github.com/Ripleather/mpmb-subclass-wizard/issues/new';
 
-export function ExportStep({ t, draft, onGoTo, download }: { t: Texts; draft: Draft; onGoTo: (s: StepNumber) => void; download: (fileName: string, content: string) => void }) {
+export function ExportStep({ t, draft, onGoTo, download, inArtifact = false }: { t: Texts; draft: Draft; onGoTo: (s: StepNumber) => void; download: Platform['download']; inArtifact?: boolean }) {
   const x = t.export;
   const [done, setDone] = useState<string | null>(null);
+  const [failed, setFailed] = useState<'declined' | 'error' | null>(null);
   const result = exportScript(draft);
 
   if (!result.ok) {
@@ -49,18 +51,30 @@ export function ExportStep({ t, draft, onGoTo, download }: { t: Texts; draft: Dr
       <button
         type="button"
         class="primary big"
-        onClick={() => {
-          download(result.fileName, result.content);
-          setDone(result.fileName);
+        onClick={async () => {
+          setFailed(null);
+          try {
+            const r = await download(result.fileName, result.content);
+            if ('declined' in r) setFailed('declined');
+            else setDone(r.savedAs);
+          } catch {
+            setFailed('error');
+          }
         }}
       >
-        {x.download(result.fileName)}
+        {x.download(inArtifact ? result.fileName.replace(/\.js$/, '.txt') : result.fileName)}
       </button>
+      {inArtifact && <p class="hint">{x.txtNote}</p>}
+      {failed && (
+        <p class={failed === 'error' ? 'error' : 'hint'} role="status">
+          {failed === 'declined' ? x.declined : x.failed}
+        </p>
+      )}
       {done && (
         <div class="after" role="status">
           <p>{x.downloaded}</p>
           <ol>
-            {x.checklist(draft.name.trim(), cls, first.name.trim()).map((line, i) => (
+            {x.checklist(draft.name.trim(), cls, first.name.trim(), first.level, 'needsAddOn' in CLASS_FRAMES[draft.className]).map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ol>

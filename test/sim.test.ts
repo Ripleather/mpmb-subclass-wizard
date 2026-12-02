@@ -49,7 +49,8 @@ describe('MPMB simulation', () => {
 
   it('class frames match MPMB\'s ClassList', () => {
     const sim = createMpmbSim({ mpmbDir });
-    for (const key of Object.keys(CLASS_FRAMES) as (keyof typeof CLASS_FRAMES)[]) {
+    // Add-on classes (the Artificer) are checked with the WotC content loaded in classes.test.ts
+    for (const key of (Object.keys(CLASS_FRAMES) as (keyof typeof CLASS_FRAMES)[]).filter((k) => !('needsAddOn' in CLASS_FRAMES[k]))) {
       expect(sim.ClassList[key], `${key} exists in the base sheet`).toBeTruthy();
     }
   });

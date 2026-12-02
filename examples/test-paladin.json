@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "paladin",
+  "name": "Oath of Testing",
+  "concept": "Test subclass for the Paladin: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "expandedSpells": [
+    "protection from evil and good",
+    "sanctuary",
+    "lesser restoration",
+    "zone of truth",
+    "beacon of hope",
+    "dispel magic",
+    "freedom of movement",
+    "guardian of faith",
+    "commune",
+    "flame strike"
+  ],
+  "features": [
+    {
+      "name": "Paladin Test Feature 3",
+      "level": 3,
+      "description": [
+        "At 3th level, the test paladin gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Paladin Test Feature 7",
+      "level": 7,
+      "description": [
+        "At 7th level, the test paladin gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Paladin Test Feature 15",
+      "level": 15,
+      "description": [
+        "At 15th level, the test paladin gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Paladin Test Feature 20",
+      "level": 20,
+      "description": [
+        "At 20th level, the test paladin gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}
