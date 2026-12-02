@@ -174,51 +174,113 @@ function spellChangesLines(changes: SpellChange[] | undefined, indent: string): 
 
 type Mechanics = NonNullable<SubclassDesign['features'][number]['mechanics']>;
 
+/** How MPMB writes a count of uses: the usages attribute and, for a calculated count, the field calculation. */
+function usesCount(c: NonNullable<Mechanics['uses']>['count']): { usages: string; calc?: string } {
+  if (typeof c === 'number') return { usages: String(c) };
+  if (Array.isArray(c)) return { usages: `[${c.join(', ')}]` };
+  if (c === 'proficiency bonus') return { usages: str('Proficiency bonus per '), calc: "event.value = How('Proficiency Bonus');" };
+  return { usages: str(`${ABILITY_NAMES[c.abilityModifier]} modifier per `), calc: `event.value = Math.max(1, What('${c.abilityModifier} Mod'));` };
+}
+
+const ADVANTAGE_ON: Record<string, string> = { Initiative: 'Initiative', Attack: 'Attack', Str: 'Strength', Dex: 'Dexterity', Con: 'Constitution', Int: 'Intelligence', Wis: 'Wisdom', Cha: 'Charisma' };
+
+/** A modifier for the character as MPMB addMod: the type and field the sheet expects for each target. */
+function charAddMod(x: NonNullable<Mechanics['modifiers']>[number]): string {
+  const [type, fld] =
+    x.to === 'initiative' ? ['skill', 'Init']
+      : x.to === 'all skills' ? ['skill', 'all']
+        : x.to === 'all saves' ? ['save', 'all']
+          : x.to === 'passive Perception' ? ['skill', 'pass']
+            : / save DC$/.test(x.to) ? ['dc', x.to.slice(0, 3)]
+              : / save$/.test(x.to) ? ['save', x.to.slice(0, 3)]
+                : ['skill', x.to];
+  return `{ type : ${str(type)}, field : ${str(fld)}, mod : ${typeof x.add === 'number' ? x.add : str(x.add)}, text : ${str(x.note)} }`;
+}
+
 /** The sheet attributes for the everyday mechanics of a feature, pact or invocation. */
 function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   if (!m) return [];
   const out: string[] = [];
   const line = (attr: string, value: string) => out.push(`${indent}${attr} : ${value},`);
   const list = (xs: string[]) => `[${xs.map(str).join(', ')}]`;
+  const textOrLevels = (v: string | string[]) => (Array.isArray(v) ? list(v) : str(v));
   if (m.action) line('action', `[[${str(m.action)}, ""]]`);
   if (m.uses) {
-    const c = m.uses.count;
-    if (typeof c === 'number') line('usages', String(c));
-    else if (c === 'proficiency bonus') {
-      line('usages', str('Proficiency bonus per '));
-      line('usagescalc', str("event.value = How('Proficiency Bonus');"));
-    } else {
-      line('usages', str(`${ABILITY_NAMES[c.abilityModifier]} modifier per `));
-      line('usagescalc', str(`event.value = Math.max(1, What('${c.abilityModifier} Mod'));`));
-    }
+    const u = usesCount(m.uses.count);
+    line('usages', u.usages);
+    if (u.calc) line('usagescalc', str(u.calc));
     line('recovery', str(m.uses.recovery));
+    if (m.uses.alsoWith) line('altResource', textOrLevels(m.uses.alsoWith));
+    if (m.uses.name) line('limfeaname', str(m.uses.name));
+    if (m.uses.addToExisting) line('limfeaAddToExisting', 'true');
+  }
+  if (m.extraUses?.length) {
+    const rows = m.extraUses.map((x) => {
+      const u = usesCount(x.count);
+      return `{ ${[
+        `name : ${str(x.name)}`, `usages : ${u.usages}`, ...(u.calc ? [`usagescalc : ${str(u.calc)}`] : []), `recovery : ${str(x.recovery)}`,
+        ...(x.note ? [`additional : ${str(x.note)}`] : []), ...(x.alsoWith ? [`altResource : ${str(x.alsoWith)}`] : []), ...(x.addToExisting ? ['addToExisting : true'] : []),
+      ].join(', ')} }`;
+    });
+    line('extraLimitedFeatures', `[${rows.join(', ')}]`);
   }
   if (m.armor?.length) line('armorProfs', `[${(['light', 'medium', 'heavy', 'shields'] as const).map((a) => m.armor!.includes(a)).join(', ')}]`);
   if (m.weapons) line('weaponProfs', `[${!!m.weapons.simple}, ${!!m.weapons.martial}${m.weapons.other?.length ? `, ${list(m.weapons.other)}` : ''}]`);
   if (m.skills?.length) line('skills', list(m.skills));
+  if (m.skillsText) line('skillstxt', str(m.skillsText));
   if (m.saves?.length) line('saves', list(m.saves));
   if (m.tools?.length) line('toolProfs', list(m.tools));
   if (m.languages?.length) line('languageProfs', list(m.languages));
   if (m.resistances?.length) line('dmgres', list(m.resistances));
-  if (m.saveAdvantages?.length) line('savetxt', `{ adv_vs : ${list(m.saveAdvantages)} }`);
+  if (m.saveAdvantages?.length || m.immunities?.length || m.saveNotes?.length) {
+    line('savetxt', `{ ${[
+      ...(m.saveNotes?.length ? [`text : ${list(m.saveNotes)}`] : []),
+      ...(m.immunities?.length ? [`immune : ${list(m.immunities)}`] : []),
+      ...(m.saveAdvantages?.length ? [`adv_vs : ${list(m.saveAdvantages)}`] : []),
+    ].join(', ')} }`);
+  }
+  if (m.advantages?.length) line('advantages', `[${m.advantages.map((a) => `[${str(ADVANTAGE_ON[a.on] ?? a.on)}, ${a.advantage}]`).join(', ')}]`);
+  if (m.modifiers?.length) line('addMod', `[${m.modifiers.map(charAddMod).join(', ')}]`);
   if (m.vision?.length) line('vision', `[${m.vision.map((v) => `[${str(v.type)}, ${v.range}]`).join(', ')}]`);
   if (m.speed?.length) line('speed', `{ ${m.speed.map((s) => `${s.mode} : { spd : ${str(s.change)}, enc : ${str(s.change)} }`).join(', ')} }`);
   if (m.armorClass) line('extraAC', `[{ mod : ${m.armorClass.bonus}, text : ${str(m.armorClass.note)} }]`);
+  if (m.carryingCapacity !== undefined) line('carryingCapacity', String(m.carryingCapacity));
+  const a = m.abilityScores;
+  if (a) {
+    const six = (xs: (number | string)[]) => `[${xs.map((x) => (typeof x === 'number' ? x : str(x))).join(', ')}]`;
+    if (a.increase) line('scores', six(a.increase));
+    if (a.increaseUpTo) line('scoresMaxLimited', six(a.increaseUpTo));
+    if (a.setTo) line('scoresOverride', six(a.setTo));
+    if (a.maximum) line('scoresMaximum', six(a.maximum));
+    if (a.text) line('scorestxt', str(a.text));
+  }
+  if (m.notes?.length) {
+    line('toNotesPage', `[${m.notes.map((n) => `{ name : ${str(n.name)}, note : ${list(n.lines)}${n.onThirdPage ? ', page3notes : true' : ''} }`).join(', ')}]`);
+  }
   return out;
 }
 
 type CustomCode = NonNullable<SubclassDesign['features'][number]['code']>;
 
 /** Custom code as MPMB calcChanges: each hook a function with the parameters MPMB passes, plus its explanation. */
-function codeLines(c: CustomCode | undefined, indent: string): string[] {
-  if (!c) return [];
-  const hooks = (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => c[h]);
-  if (!hooks.length) return [];
+function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanics | undefined; className: string; owner: string }): string[] {
+  const hooks = c ? (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => c[h]) : [];
+  const extra = hp?.m?.extraHp;
+  const hpLines = extra
+    ? [[
+        `${indent}\thp : function (totalHD, HDobj, prefix) {`,
+        `${indent}\t\tif (prefix || !classes.known[${str(hp!.className)}]) return;`,
+        `${indent}\t\treturn [${extra.flat ?? 0} + ${extra.perClassLevel ?? 0} * classes.known[${str(hp!.className)}].level, ${str(hp!.owner)}];`,
+        `${indent}\t}`,
+      ].join('\n')]
+    : [];
+  if (!hooks.length && !hpLines.length) return [];
+  if (!c) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`];
   const body = hooks.map((h) => {
     const code = c[h]!.code.split('\n').map((l) => `${indent}\t\t\t${l}`).join('\n');
     return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(c[h]!.explanation)}`, `${indent}\t]`].join('\n');
   });
-  return [`${indent}calcChanges : {`, body.join(',\n'), `${indent}},`];
+  return [`${indent}calcChanges : {`, [...body, ...hpLines].join(',\n'), `${indent}},`];
 }
 
 const SIZE_NUMBER: Record<Creature['size'], number> = { Gargantuan: 0, Huge: 1, Large: 2, Medium: 3, Small: 4, Tiny: 5 };
@@ -644,7 +706,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
         ...spellcastingBonusLines(f.name, f.spells, f.spellChoices, '\t\t\t'),
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
-        ...codeLines(f.code, '\t\t\t'),
+        ...codeLines(f.code, '\t\t\t', { m: f.mechanics, className: design.className, owner: f.name }),
         ...creaturesLines(f.creatures, src, design, '\t\t\t'),
         ...(f.wildShapePage && design.className !== 'druid'
           ? [
@@ -663,7 +725,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
           ...spellcastingBonusLines(c.name, c.spells, c.spellChoices, '\t\t\t\t'),
           ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
           ...mechanicsLines(c.mechanics, '\t\t\t\t'),
-          ...codeLines(c.code, '\t\t\t\t'),
+          ...codeLines(c.code, '\t\t\t\t', { m: c.mechanics, className: design.className, owner: c.name }),
           ...creaturesLines(c.creatures, src, design, '\t\t\t\t'),
           ...descLines(c.description, '\t\t\t\t'),
           `\t\t\t},`,
@@ -717,7 +779,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
       `\tname : ${str(pact.name)},`,
       `\tsource : [[${str(src)}, 0]],`,
       ...mechanicsLines(pact.mechanics, '\t'),
-      ...codeLines(pact.code, '\t'),
+      ...codeLines(pact.code, '\t', { m: pact.mechanics, className: design.className, owner: pact.name }),
       ...creaturesLines(pact.creatures, src, design, '\t'),
       ...descLines(pact.description, '\t'),
       `});`,
@@ -735,7 +797,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
         ...spellcastingBonusLines(inv.name, inv.spells, inv.spellChoices, '\t'),
         ...spellChangesLines(inv.spellChanges, '\t'),
         ...mechanicsLines(inv.mechanics, '\t'),
-        ...codeLines(inv.code, '\t'),
+        ...codeLines(inv.code, '\t', { m: inv.mechanics, className: design.className, owner: inv.name }),
         ...creaturesLines(inv.creatures, src, design, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,

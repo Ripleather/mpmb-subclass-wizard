@@ -47,7 +47,7 @@ describe('subclasses for every class of version 1', () => {
             expect(r.classFeatures.includes(f.name), `${f.name} at level ${level}`).toBe(f.level <= level);
             // What a feature automates is on the sheet from its level on, and not before
             if (f.mechanics) {
-              const seen = mechanicsOnSheet(sim, f.name, f.mechanics);
+              const seen = mechanicsOnSheet(sim, f.name, f.mechanics, level);
               expect(seen, `${f.name} automation at level ${level}`).toEqual(all(seen, f.level <= level));
             }
           }
@@ -85,7 +85,7 @@ describe('subclasses for every class of version 1', () => {
           const words = design.name.replace(/^the\s+/i, '');
           const ability = { Int: 4, Wis: 5, Cha: 6 }[sc.ability];
           // The class's own save DC stays on the 1st page; a class without one shows the spell save DC there.
-          const pageOne = { Int: 4, Wis: 5, Cha: 6 }[classFrame(cls).abilitySave ?? sc.ability];
+          const pageOne = classFrame(cls).abilitySave ?? sc.ability;
           for (let level = CLASS_FRAMES[cls].subclassFeatureLevels[0]; level <= 20; level++) {
             const r = sim.applyClass(`${words} ${CLASS_FRAMES[cls].name} ${level}`);
             expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);

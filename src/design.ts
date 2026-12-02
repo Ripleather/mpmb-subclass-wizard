@@ -7,6 +7,34 @@ export const DAMAGE_TYPES = ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Li
 const ABILITY_NAMES = { Str: 'Strength', Dex: 'Dexterity', Con: 'Constitution', Int: 'Intelligence', Wis: 'Wisdom', Cha: 'Charisma' } as const;
 export { ABILITY_NAMES };
 
+const RECOVERY = z.enum(['short rest', 'long rest', 'dawn', 'day']);
+/** A count of uses: a number, one number per class level (20 entries), the proficiency bonus, or an ability modifier (min 1). */
+const UsesCount = z.union([
+  z.number().int().min(1).max(20),
+  z.array(z.number().int().min(0).max(20)).length(20),
+  z.literal('proficiency bonus'),
+  z.object({ abilityModifier: ABILITY }),
+]);
+/** Another way to use it, shown with the recovery, e.g. "SS 2+" (a spell slot of 2nd level or higher) or "5 SP". */
+const AltResource = z.union([z.string().trim().min(1), z.array(z.string()).length(20)]);
+
+/** A modifier for the character in MPMB's notation: numbers, + - * / ( ), Str..Cha, Prof, min(a|b), max(a|b). */
+const CHAR_MOD_TOKEN = /^(\d+|Str|Dex|Con|Int|Wis|Cha|Prof|min|max)$/;
+export const CharModExpr = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((s) => /^[A-Za-z0-9+\-*/()| ]+$/.test(s) && (s.match(/[A-Za-z]+|\d+/g) ?? []).every((t) => CHAR_MOD_TOKEN.test(t)), 'a modifier uses numbers, + - * / ( ), Str..Cha, Prof, min(a|b) or max(a|b)');
+
+/** Where a modifier for the character goes (MPMB addMod). For AC use armorClass; for attacks and spells, custom code. */
+export const CHAR_MOD_TARGETS = ['initiative', 'all skills', 'all saves', 'passive Perception', 'Str save', 'Dex save', 'Con save', 'Int save', 'Wis save', 'Cha save', 'Str save DC', 'Dex save DC', 'Con save DC', 'Int save DC', 'Wis save DC', 'Cha save DC', ...SKILLS] as const;
+
+/** Six numbers, for Str, Dex, Con, Int, Wis and Cha. */
+const SixNumbers = z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.number().int()]);
+/** Six maximums: a number (0 for no change) or a change of the current maximum like "+2". */
+const Maximum = z.union([z.number().int().min(0).max(30), z.string().regex(/^[+-]\d+$/, 'a number or a change like "+2"')]);
+const SixMaximums = z.tuple([Maximum, Maximum, Maximum, Maximum, Maximum, Maximum]);
+
 /** The everyday mechanics a feature, pact or invocation puts on the sheet. */
 export const MechanicsSchema = z
   .object({
@@ -15,22 +43,72 @@ export const MechanicsSchema = z
     /** Limited uses, listed under Limited Features. */
     uses: z
       .object({
-        count: z.union([z.number().int().min(1).max(20), z.literal('proficiency bonus'), z.object({ abilityModifier: ABILITY })]),
-        recovery: z.enum(['short rest', 'long rest', 'dawn']),
+        count: UsesCount,
+        recovery: RECOVERY,
+        alsoWith: AltResource.optional(),
+        /** The name in Limited Features, when it differs from the feature's name. */
+        name: z.string().trim().min(1).optional(),
+        /** Add the uses to an existing Limited Features row of the same name, instead of replacing its number. */
+        addToExisting: z.boolean().optional(),
       })
+      .optional(),
+    /** More rows in Limited Features, each with its own uses (not dependent on the level). */
+    extraUses: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1),
+          count: z.union([z.number().int().min(1).max(20), z.literal('proficiency bonus'), z.object({ abilityModifier: ABILITY })]),
+          recovery: RECOVERY,
+          /** Short note after the name, e.g. "2d8". */
+          note: z.string().trim().min(1).optional(),
+          alsoWith: z.string().trim().min(1).optional(),
+          addToExisting: z.boolean().optional(),
+        }),
+      )
+      .min(1)
       .optional(),
     armor: z.array(z.enum(['light', 'medium', 'heavy', 'shields'])).optional(),
     weapons: z.object({ simple: z.boolean().optional(), martial: z.boolean().optional(), other: z.array(z.string().trim().min(1)).optional() }).optional(),
     skills: z.array(z.enum(SKILLS)).optional(),
+    /** Skill proficiencies with a choice, as the sheet explains them, e.g. "Choose one from Arcana or History". */
+    skillsText: z.string().trim().min(1).optional(),
     saves: z.array(ABILITY).optional(),
     tools: z.array(z.string().trim().min(1)).optional(),
     languages: z.array(z.string().trim().min(1)).optional(),
     resistances: z.array(z.enum(DAMAGE_TYPES)).optional(),
     /** Things the character has advantage on saving throws against, e.g. "charmed". */
     saveAdvantages: z.array(z.string().trim().min(1)).optional(),
+    /** Things the character is immune to, e.g. "poison" or "disease"; "(conditional)" in brackets. */
+    immunities: z.array(z.string().trim().min(1)).optional(),
+    /** Other lines in the saving throws section of the 1st page, e.g. "Magic can't put me to sleep". */
+    saveNotes: z.array(z.string().trim().min(1)).optional(),
+    /** Advantage (true) or disadvantage (false) on a skill, an ability's saves, initiative or attacks. */
+    advantages: z.array(z.object({ on: z.enum([...SKILLS, 'Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha', 'Initiative', 'Attack']), advantage: z.boolean() })).optional(),
+    /** Modifiers in MPMB's notation, e.g. the Wisdom modifier on initiative. */
+    modifiers: z.array(z.object({ to: z.enum(CHAR_MOD_TARGETS), add: z.union([z.number().int().min(-20).max(20), CharModExpr]), note: z.string().trim().min(1) })).optional(),
     vision: z.array(z.object({ type: z.string().trim().min(1), range: z.number().int().min(0).max(1000) })).optional(),
     speed: z.array(z.object({ mode: z.enum(['walk', 'fly', 'swim', 'climb', 'burrow']), change: z.string().trim().regex(/^(\+\d+|\d+|walk)$/, '"+10", "30" or "walk"') })).optional(),
     armorClass: z.object({ bonus: z.number().int().min(-5).max(10), note: z.string().trim().min(1) }).optional(),
+    /** Multiplies the carrying capacity, e.g. 2. */
+    carryingCapacity: z.number().int().min(0).max(10).optional(),
+    /** Extra hit points: a fixed number plus a number per class level. */
+    extraHp: z.object({ flat: z.number().int().min(0).max(100).optional(), perClassLevel: z.number().int().min(0).max(10).optional() }).refine((h) => h.flat || h.perClassLevel, 'add a fixed number, a number per level or both').optional(),
+    /** Ability scores: increases, a fixed value ("becomes at least"), maximums and increases up to a maximum, plus a text for choices. */
+    abilityScores: z
+      .object({
+        increase: SixNumbers.optional(),
+        /** The increase only goes up to these maximums (0 for no limit of its own). */
+        increaseUpTo: SixMaximums.optional(),
+        setTo: SixNumbers.optional(),
+        maximum: SixMaximums.optional(),
+        /** For choices, e.g. "+1 to an ability score of my choice". */
+        text: z.string().trim().min(1).optional(),
+      })
+      .refine((a) => a.increase || a.setTo || a.maximum || a.text, 'set an increase, a fixed value, a maximum or a text')
+      .refine((a) => !a.increaseUpTo || a.increase, 'increaseUpTo needs an increase')
+      .optional(),
+    /** Entries for the Notes section of a notes page (or of the 3rd page), e.g. a table the feature uses. */
+    notes: z.array(z.object({ name: z.string().trim().min(1), lines: z.array(z.string()).min(1), onThirdPage: z.boolean().optional() })).optional(),
   })
   .optional();
 
