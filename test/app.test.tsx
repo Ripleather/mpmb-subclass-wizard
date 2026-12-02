@@ -241,6 +241,29 @@ describe('the wizard', () => {
     for (const level of [4, 5]) expect(sim.applyClass(`Test Domain Cleric ${level}`).classFeatures.includes('Fifth Level Gift'), `level ${level}`).toBe(level === 5);
   });
 
+  it('opens a subclass with spellcasting, shows what it keeps, and exports it unchanged and working', async () => {
+    const fighter: SubclassDesign = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../examples/test-fighter.json'), 'utf8'));
+    const { download } = setup();
+    await openFile(renderMpmbV13(fighter), 'Fighter - Test Champion.js');
+    await screen.findByDisplayValue('Test Champion');
+    step('Level by level');
+    expect(screen.getByText('Spellcasting')).toBeTruthy();
+    expect(screen.getByText('Intelligence, wizard')).toBeTruthy();
+    expect(screen.getByText(/Also has, kept as it is: spells to pick, a note per level, mechanics/)).toBeTruthy();
+    step('Export');
+    click('Download Fighter - Test Champion.js');
+    await screen.findByText(/Downloaded/);
+    const back = openScript(download.mock.calls[0][1]);
+    if (!back.ok) throw new Error('could not reopen');
+    const orig = SubclassDesignSchema.parse(fighter);
+    expect(back.draft.spellcasting).toEqual(orig.spellcasting);
+    expect(back.draft.features).toEqual(orig.features);
+    const sim = createMpmbSim({ mpmbDir, withWotc: true });
+    expect(sim.importScript(download.mock.calls[0][1])).toEqual({ ok: true, alerts: [], console: [] });
+    expect(sim.applyClass('Test Champion Fighter 3').console).toEqual([]);
+    expect(sim.fieldValues()['SpellSlots.CheckboxesSet.lvl1']).toBe(2);
+  });
+
   it('refuses a file that was not made with the wizard', async () => {
     setup();
     await openFile('AddSubClass("warlock", "x", {});', 'other.js');

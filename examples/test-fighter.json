@@ -25,7 +25,65 @@
         "skills": [
           "Insight"
         ]
-      }
+      },
+      "additional": [
+        "",
+        "",
+        "2 cantrips & 3 spells known",
+        "2 cantrips & 4 spells known",
+        "2 cantrips & 4 spells known",
+        "2 cantrips & 4 spells known",
+        "2 cantrips & 5 spells known",
+        "2 cantrips & 6 spells known",
+        "2 cantrips & 6 spells known",
+        "3 cantrips & 7 spells known",
+        "3 cantrips & 8 spells known",
+        "3 cantrips & 8 spells known",
+        "3 cantrips & 9 spells known",
+        "3 cantrips & 10 spells known",
+        "3 cantrips & 10 spells known",
+        "3 cantrips & 11 spells known",
+        "3 cantrips & 11 spells known",
+        "3 cantrips & 11 spells known",
+        "3 cantrips & 12 spells known",
+        "3 cantrips & 13 spells known"
+      ],
+      "spellChoices": [
+        {
+          "name": "From any school",
+          "from": {
+            "classes": [
+              "wizard"
+            ],
+            "levels": [
+              1,
+              4
+            ]
+          },
+          "count": [
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            4
+          ]
+        }
+      ]
     },
     {
       "name": "Fighter Test Feature 7",
@@ -64,5 +122,71 @@
         "It exists to prove the sheet shows it at the right level"
       ]
     }
-  ]
+  ],
+  "spellcasting": {
+    "ability": "Int",
+    "slots": {
+      "kind": "standard",
+      "factor": 3
+    },
+    "known": {
+      "cantrips": [
+        0,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "spells": [
+        0,
+        0,
+        2,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        5,
+        6,
+        6,
+        7,
+        7,
+        7,
+        8,
+        8,
+        8,
+        9,
+        9
+      ]
+    },
+    "list": {
+      "classes": [
+        "wizard"
+      ],
+      "schools": [
+        "Evoc",
+        "Abjur"
+      ],
+      "levels": [
+        0,
+        4
+      ]
+    }
+  }
 }

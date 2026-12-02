@@ -1,5 +1,5 @@
 import { ABILITY_NAMES, CODE_HOOKS, type CodeHookName, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
-import { CLASS_FRAMES } from '../classes.js';
+import { CLASS_FRAMES, classFrame } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
 export const DESIGN_MARKER = 'mpmb-subclass-wizard:design';
@@ -84,16 +84,78 @@ function invocationPrereqeval(inv: Invocation, design: SubclassDesign): string |
 }
 
 type SpellGrant = NonNullable<SubclassDesign['features'][number]['spells']>[number];
+type SpellChoice = NonNullable<SubclassDesign['features'][number]['spellChoices']>[number];
+type SpellList = SpellChoice['from'];
 
-/** Granted spells go to the "Bonus Spells" section of the sheet's spell selection, one entry per spell. */
-function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined, indent: string): string[] {
-  if (!spells?.length) return [];
-  const entries = spells.map((g) => {
+const ABILITY_NUMBER = { Str: 1, Dex: 2, Con: 3, Int: 4, Wis: 5, Cha: 6 } as const;
+const lower = (xs: string[]) => `[${xs.map((x) => str(x.toLowerCase())).join(', ')}]`;
+
+/** The attributes of MPMB's common spell list object. */
+function spellListAttrs(l: SpellList): string[] {
+  return [
+    ...(l.classes ? [`"class" : ${lower(l.classes)}`] : []),
+    ...(l.schools ? [`school : [${l.schools.map(str).join(', ')}]`] : []),
+    ...(l.levels ? [`level : [${l.levels.join(', ')}]`] : []),
+    ...(l.spells ? [`spells : ${lower(l.spells)}`] : []),
+    ...(l.extraSpells ? [`extraspells : ${lower(l.extraSpells)}`] : []),
+    ...(l.notSpells ? [`notspells : ${lower(l.notSpells)}`] : []),
+    ...(l.ritual !== undefined ? [`ritual : ${l.ritual}`] : []),
+    ...(l.attackOnly !== undefined ? [`attackOnly : ${l.attackOnly}`] : []),
+  ];
+}
+
+const perLevel = (v: number | number[]) => (Array.isArray(v) ? `[${v.join(', ')}]` : String(v));
+
+/** Granted spells and spells to pick go to the "Bonus Spells" section of the sheet's spell selection, one entry each. */
+function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined, choices: SpellChoice[] | undefined, indent: string): string[] {
+  if (!spells?.length && !choices?.length) return [];
+  const fixed = (spells ?? []).map((g) => {
     const name = g.spell.toLowerCase();
     const col = SPELL_FREQUENCIES[g.frequency];
-    return `${indent}\t{ name : ${str(owner)}, spells : [${str(name)}], selection : [${str(name)}]${col ? `, firstCol : ${str(col)}` : ''} }`;
+    return `${indent}	{ name : ${str(owner)}, spells : [${str(name)}], selection : [${str(name)}]${col ? `, firstCol : ${str(col)}` : ''} }`;
   });
-  return [`${indent}spellcastingBonus : [`, entries.join(',\n'), `${indent}],`];
+  const picks = (choices ?? []).map((c) => {
+    const col = c.frequency ? SPELL_FREQUENCIES[c.frequency] : null;
+    const attrs = [
+      `name : ${str(c.name)}`,
+      ...spellListAttrs(c.from),
+      ...(c.count !== 1 ? [`times : ${perLevel(c.count)}`] : []),
+      ...(col ? [`firstCol : ${str(col)}`] : []),
+    ];
+    return `${indent}	{ ${attrs.join(', ')} }`;
+  });
+  return [`${indent}spellcastingBonus : [`, [...fixed, ...picks].join(',\n'), `${indent}],`];
+}
+
+type Spellcasting = NonNullable<SubclassDesign['spellcasting']>;
+
+/** The subclass attributes that make a class without spellcasting into a caster. */
+function spellcastingLines(sc: Spellcasting, className: SubclassDesign['className']): string[] {
+  const n = ABILITY_NUMBER[sc.ability];
+  const slots = sc.slots;
+  const k = sc.known;
+  const known = [
+    ...(k.cantrips !== undefined ? [`\t\tcantrips : ${perLevel(k.cantrips)}`] : []),
+    ...(k.spells !== undefined ? [`\t\tspells : ${typeof k.spells === 'string' ? str(k.spells) : perLevel(k.spells)}`] : []),
+    ...(k.prepared !== undefined ? [`\t\tprepared : ${k.prepared === true ? 'true' : perLevel(k.prepared)}`] : []),
+    ...(k.cantripsPrepare ? [`\t\tcantripsPrepare : true`] : []),
+  ];
+  return [
+    // The class's own save DC on the 1st page stays; a class without one shows the spell save DC there, as the Eldritch Knight does.
+    ...(classFrame(className).abilitySave ? [] : [`\tabilitySave : ${n},`]),
+    `\tspellcastingAbility : ${n},`,
+    slots.kind === 'standard'
+      ? `\tspellcastingFactor : ${slots.factor},`
+      : slots.kind === 'pact'
+        ? `\tspellcastingFactor : ${str(`warlock${slots.factor}`)},`
+        : `\tspellcastingFactor : ${slots.multiclassFactor},`,
+    ...(slots.kind === 'standard' && slots.roundUpWhenMulticlassing ? [`\tspellcastingFactorRoundupMulti : true,`] : []),
+    ...(slots.kind === 'own' ? [`\tspellcastingTable : [`, slots.table.map((row, lvl) => `\t\t[${row.join(', ')}]${lvl < 20 ? ',' : ''} // class level ${lvl}`).join('\n'), `\t],`] : []),
+    `\tspellcastingKnown : {`,
+    known.join(',\n'),
+    `\t},`,
+    `\tspellcastingList : { ${spellListAttrs(sc.list).join(', ')} },`,
+  ];
 }
 
 type SpellChange = NonNullable<SubclassDesign['features'][number]['spellChanges']>[number];
@@ -204,7 +266,8 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\t\t\tname : ${str(f.name)},`,
         `\t\t\tsource : [[${str(src)}, 0]],`,
         `\t\t\tminlevel : ${f.level},`,
-        ...spellcastingBonusLines(f.name, f.spells, '\t\t\t'),
+        ...(f.additional ? [`\t\t\tadditional : ${Array.isArray(f.additional) ? `[${f.additional.map(str).join(', ')}]` : str(f.additional)},`] : []),
+        ...spellcastingBonusLines(f.name, f.spells, f.spellChoices, '\t\t\t'),
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
         ...codeLines(f.code, '\t\t\t'),
@@ -212,7 +275,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...(f.choices ?? []).flatMap((c) => [
           `\t\t\t${str(c.name.toLowerCase())} : {`,
           `\t\t\t\tname : ${str(c.name)},`,
-          ...spellcastingBonusLines(c.name, c.spells, '\t\t\t\t'),
+          ...spellcastingBonusLines(c.name, c.spells, c.spellChoices, '\t\t\t\t'),
           ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
           ...mechanicsLines(c.mechanics, '\t\t\t\t'),
           ...codeLines(c.code, '\t\t\t\t'),
@@ -253,6 +316,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
     `\tsubname : ${str(design.name)},`,
     `\tfullname : ${str(`${frame.name}: ${design.name}`)},`,
     `\tsource : [[${str(src)}, 0]],`,
+    ...(design.spellcasting ? spellcastingLines(design.spellcasting, design.className) : []),
     ...(design.expandedSpells
       ? [`\tspellcastingExtra : [${design.expandedSpells.map((s) => str(s.toLowerCase())).join(', ')}],`]
       : []),
@@ -280,7 +344,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         `\tsource : [[${str(src)}, 0]],`,
         ...(submenu ? [`\tsubmenu : ${str(submenu)},`] : []),
         ...(prereq ? [`\tprereqeval : ${prereq},`] : []),
-        ...spellcastingBonusLines(inv.name, inv.spells, '\t'),
+        ...spellcastingBonusLines(inv.name, inv.spells, inv.spellChoices, '\t'),
         ...spellChangesLines(inv.spellChanges, '\t'),
         ...mechanicsLines(inv.mechanics, '\t'),
         ...codeLines(inv.code, '\t'),

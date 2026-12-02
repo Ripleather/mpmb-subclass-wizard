@@ -5,7 +5,7 @@ import { createMpmbSim } from './sim/mpmb-sim.mjs';
 import { readDesign, renderMpmbV13 } from '../src/render/mpmb-v13.js';
 import { SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES } from '../src/classes.js';
-import { all, mechanicsOnSheet } from './sheet-checks.js';
+import { all, mechanicsOnSheet, spellChoiceEntries, spellListProblems } from './sheet-checks.js';
 
 const mpmbDir = process.env.MPMB_DIR!;
 const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../examples/test-patron.json', import.meta.url), 'utf8'));
@@ -156,7 +156,8 @@ describe('generated pacts and invocations', () => {
 });
 
 describe('generated spell grants', () => {
-  const grants = (sim: any) => Object.values(sim.bonusSpells('warlock')).flat() as { name: string; selection: string[]; firstCol?: string }[];
+  // Fixed spells: entries with a selection. Spells to pick from a list have none.
+  const grants = (sim: any) => (Object.values(sim.bonusSpells('warlock')).flat() as { name: string; selection?: string[]; firstCol?: string }[]).filter((g): g is { name: string; selection: string[]; firstCol?: string } => !!g.selection);
 
   it('uses only granted spells that exist in the sheet', () => {
     const { sim } = imported(testPatron);
@@ -189,6 +190,51 @@ describe('generated spell grants', () => {
     const r = sim.chooseClassFeatureOption(spark.selection);
     expect(r.console).toEqual([]);
     expect(grants(sim).find((g) => g.selection[0] === 'levitate')?.firstCol).toBe('oncesr');
+  });
+});
+
+describe('generated spells to pick', () => {
+  const stepChoices = testPatron.features.find((f) => f.name === 'Test Step')!.spellChoices!;
+  const spark = testPatron.invocations!.find((i) => i.name === 'Test Spark')!;
+
+  it('offers a feature\'s spell to pick from the feature\'s level on, from exactly the list the designer set', () => {
+    const { sim } = imported(testPatron);
+    for (const level of [9, 10, 9]) {
+      expect(sim.applyClass(`Test Patron Warlock ${level}`).console).toEqual([]);
+      const e = spellChoiceEntries(sim, 'warlock', stepChoices)['Test Step Cantrip'];
+      expect(!!e, `level ${level}`).toBe(level >= 10);
+      if (e) expect(spellListProblems(sim, e, stepChoices[0].from).problems).toEqual([]);
+    }
+  });
+
+  it('offers an invocation\'s spells to pick once the invocation is chosen, as often as set and marked with how often they can be cast', () => {
+    const { sim } = imported(testPatron);
+    sim.applyClass('Test Patron Warlock 5');
+    const c = spark.spellChoices![0];
+    expect(spellChoiceEntries(sim, 'warlock', [c])[c.name]).toBeUndefined();
+    const entry = sim.classFeatureMenu('warlock', 'eldritch invocations').entries.find((e: any) => e.name.startsWith('Test Spark'));
+    expect(sim.chooseClassFeatureOption(entry.selection).console).toEqual([]);
+    const e = spellChoiceEntries(sim, 'warlock', [c])[c.name];
+    expect(e.times).toBe(c.count);
+    expect(e.firstCol).toBe(SPELL_FREQUENCIES[c.frequency!]);
+    const { problems, spells } = spellListProblems(sim, e, c.from);
+    expect(problems).toEqual([]);
+    expect(spells).toContain('find familiar');
+  });
+
+  it('shows a per-level note after the feature name, changing with the level', () => {
+    const { sim } = imported(testPatron);
+    const ward = testPatron.features.find((f) => f.name === 'Test Ward')!;
+    for (const level of [6, 10, 14]) {
+      const r = sim.applyClass(`Test Patron Warlock ${level}`);
+      expect(r.classFeatures, `level ${level}`).toContain((ward.additional as string[])[level - 1]);
+    }
+  });
+
+  it('rejects spellcasting for a subclass of a class that has its own', () => {
+    const r = SubclassDesignSchema.safeParse({ ...testPatron, spellcasting: { ability: 'Cha', slots: { kind: 'standard', factor: 3 }, known: { cantrips: 2 }, list: { classes: ['wizard'] } } });
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r.error?.issues)).toMatch(/has spellcasting of its own/);
   });
 });
 
@@ -323,6 +369,15 @@ describe('everything together', () => {
     for (const g of [...testPatron.features, ...(testPatron.invocations ?? [])].flatMap((x) => x.spells ?? [])) {
       expect(bonus[g.spell.toLowerCase()], `granted ${g.spell}`).toBe(SPELL_FREQUENCIES[g.frequency] ?? undefined);
     }
+
+    const allChoices = [...testPatron.features, ...(testPatron.invocations ?? [])].flatMap((x) => x.spellChoices ?? []);
+    expect(allChoices.length).toBeGreaterThan(1);
+    const picks = spellChoiceEntries(sim, 'warlock', allChoices);
+    for (const c of allChoices) {
+      expect(picks[c.name], `spell to pick ${c.name}`).toBeTruthy();
+      expect(spellListProblems(sim, picks[c.name], c.from).problems, `${c.name} list`).toEqual([]);
+    }
+    for (const f of testPatron.features.filter((x) => Array.isArray(x.additional))) expect(r.classFeatures, `${f.name} note`).toContain((f.additional as string[])[19]);
 
     const list1 = JSON.parse(sim.evaluate('JSON.stringify(CreateSpellList({ "class" : "warlock", level : [1, 1] }))'));
     expect(list1).toContain('test bolt');

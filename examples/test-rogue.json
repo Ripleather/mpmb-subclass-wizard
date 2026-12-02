@@ -25,7 +25,13 @@
         "skills": [
           "Insight"
         ]
-      }
+      },
+      "spells": [
+        {
+          "spell": "Mage Hand",
+          "frequency": "known"
+        }
+      ]
     },
     {
       "name": "Rogue Test Feature 9",
@@ -56,5 +62,28 @@
         "It exists to prove the sheet shows it at the right level"
       ]
     }
-  ]
+  ],
+  "spellcasting": {
+    "ability": "Cha",
+    "slots": {
+      "kind": "standard",
+      "factor": 2,
+      "roundUpWhenMulticlassing": true
+    },
+    "known": {
+      "cantrips": 2,
+      "spells": "list",
+      "prepared": true,
+      "cantripsPrepare": true
+    },
+    "list": {
+      "classes": [
+        "bard"
+      ],
+      "levels": [
+        0,
+        5
+      ]
+    }
+  }
 }

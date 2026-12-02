@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CLASS_FRAMES, CLASS_KEYS, featureLevelAllowed } from './classes.js';
+import { CLASS_FRAMES, CLASS_KEYS, classFrame, featureLevelAllowed } from './classes.js';
 
 const ABILITY = z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']);
 export const SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival'] as const;
@@ -112,6 +112,83 @@ export const NewSpellSchema = z.object({
   classes: z.array(z.enum(SPELL_CLASSES)).default([]),
 });
 
+/** Spell list a class or feature draws from (MPMB's common spell list object). All parts narrow the list, except `spells` and `extraSpells`. */
+export const SpellListSchema = z
+  .object({
+    /** Class spell lists to draw from; "any" means every class list. */
+    classes: z.array(z.enum([...SPELL_CLASSES, 'any'])).min(1).optional(),
+    schools: z.array(z.enum(SPELL_SCHOOLS)).min(1).optional(),
+    /** Lowest and highest spell level, 0 for cantrips. */
+    levels: z.tuple([z.number().int().min(0).max(9), z.number().int().min(0).max(9)]).refine(([lo, hi]) => lo <= hi, 'the lowest level comes first').optional(),
+    /** Only these spells (they must still meet the other parts). */
+    spells: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** Spells added on top, whatever the class lists and schools say. */
+    extraSpells: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** Spells taken out. */
+    notSpells: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** Only rituals (true) or no rituals (false). */
+    ritual: z.boolean().optional(),
+    /** Only spells with a spell attack (true) or without (false). */
+    attackOnly: z.boolean().optional(),
+  })
+  .refine((l) => l.classes || l.spells || l.extraSpells, 'a spell list names class lists or spells');
+
+/** A number that is the same at every class level, or one number per class level (20 entries, 0 before the feature counts). */
+const PerLevel = (max: number) => z.union([z.number().int().min(0).max(max), z.array(z.number().int().min(0).max(max)).length(20)]);
+
+/**
+ * Spells the player picks from a list, e.g. "one wizard spell of any school" or "a druid cantrip".
+ * Shown in the "Bonus Spells" section of the sheet's spell selection.
+ */
+export const SpellChoiceSchema = z.object({
+  /** The label in the spell selection, e.g. "From any school". */
+  name: z.string().trim().min(1),
+  from: SpellListSchema,
+  /** How many spells, overall or per class level. */
+  count: PerLevel(20).default(1),
+  frequency: z.enum(Object.keys(SPELL_FREQUENCIES) as [keyof typeof SPELL_FREQUENCIES, ...(keyof typeof SPELL_FREQUENCIES)[]]).optional(),
+});
+
+/** Spell slot progression of a subclass that makes a class without spellcasting into a caster. */
+const SpellSlotsSchema = z.discriminatedUnion('kind', [
+  /**
+   * The multiclass spellcaster table, at class level / factor: 3 for a one-third caster (Eldritch Knight),
+   * 2 for a half caster, 1 for a full caster. With `roundUpWhenMulticlassing`, a multiclassed character rounds up.
+   */
+  z.object({ kind: z.literal('standard'), factor: z.number().int().min(1).max(20), roundUpWhenMulticlassing: z.boolean().optional() }),
+  /** The warlock's Pact Magic table, at class level / factor. */
+  z.object({ kind: z.literal('pact'), factor: z.number().int().min(1).max(20) }),
+  /**
+   * An own table: for class levels 0 to 20, the slots of spell levels 1 to 9. When the character also has
+   * another class with spell slots, the sheet uses the multiclass table at class level / `multiclassFactor` instead.
+   */
+  z.object({
+    kind: z.literal('own'),
+    table: z.array(z.array(z.number().int().min(0).max(9)).length(9)).length(21),
+    multiclassFactor: z.number().int().min(1).max(20),
+  }),
+]);
+
+/** Spellcasting for a subclass of a class that has none of its own (Barbarian, Fighter, Monk, Rogue). */
+export const SpellcastingSchema = z
+  .object({
+    ability: z.enum(['Int', 'Wis', 'Cha']),
+    slots: SpellSlotsSchema,
+    known: z
+      .object({
+        cantrips: PerLevel(20).optional(),
+        /** Spells known (a number), or "list" (prepares from the whole list) or "book" (a spellbook). */
+        spells: z.union([PerLevel(50), z.enum(['list', 'book'])]).optional(),
+        /** Prepares spells: true for ability modifier + class level / factor, or a number per class level. */
+        prepared: z.union([z.literal(true), z.array(z.number().int().min(0).max(50)).length(20)]).optional(),
+        /** Offer to show all cantrips, prepared like spells (sheet v14 and newer). */
+        cantripsPrepare: z.boolean().optional(),
+      })
+      .refine((k) => k.cantrips !== undefined || k.spells !== undefined, 'spellcasting knows cantrips, spells or both')
+      .refine((k) => (k.spells !== 'list' && k.spells !== 'book') || k.prepared, 'preparing from the list or a spellbook needs "prepared"'),
+    list: SpellListSchema,
+  });
+
 /** How a feature or invocation changes an existing spell for this warlock. */
 export const SpellChangeSchema = z
   .object({
@@ -132,6 +209,7 @@ export const FeatureChoiceSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
+  spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
@@ -142,7 +220,10 @@ export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(1).max(20),
   description: z.array(z.string().trim().min(1)).min(1),
+  /** Short text after the feature name on the sheet, the same at every level or one per class level (20 entries). */
+  additional: z.union([z.string().trim().min(1), z.array(z.string()).length(20)]).optional(),
   spells: z.array(SpellGrantSchema).optional(),
+  spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
@@ -166,6 +247,7 @@ export const InvocationSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
   spells: z.array(SpellGrantSchema).optional(),
+  spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
@@ -196,6 +278,8 @@ export const SubclassDesignSchema = z
       abbreviation: z.string().trim().regex(/^[A-Za-z0-9:]{1,12}$/, 'letters, digits or ":" only, at most 12'),
     }),
     expandedSpells: z.array(z.string().trim().min(1)).optional(),
+    /** Makes a class without spellcasting of its own into a caster once the subclass is chosen. */
+    spellcasting: SpellcastingSchema.optional(),
     features: z.array(FeatureSchema).min(1),
     pacts: z.array(PactSchema).optional(),
     invocations: z.array(InvocationSchema).optional(),
@@ -217,6 +301,9 @@ export const SubclassDesignSchema = z
       for (const key of ['pacts', 'invocations'] as const) {
         if (d[key]?.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `only a warlock subclass can add ${key === 'pacts' ? 'pact boons' : 'invocations'}` });
       }
+    }
+    if (d.spellcasting && classFrame(d.className).spellcaster) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['spellcasting'], message: `the ${frame.name} has spellcasting of its own; only a subclass of a class without it can add spellcasting` });
     }
     if (d.expandedSpells && 'expandedSpellCount' in frame && d.expandedSpells.length !== frame.expandedSpellCount) {
       ctx.addIssue({

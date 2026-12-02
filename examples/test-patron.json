@@ -142,7 +142,29 @@
           "code": "if (type == \"dc\") return 1;",
           "explanation": "I add +1 to the saving throw DCs of my spells"
         }
-      }
+      },
+      "additional": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "2 wards",
+        "2 wards",
+        "2 wards",
+        "2 wards",
+        "3 wards",
+        "3 wards",
+        "3 wards",
+        "3 wards",
+        "4 wards",
+        "4 wards",
+        "4 wards",
+        "4 wards",
+        "4 wards",
+        "4 wards",
+        "4 wards"
+      ]
     },
     {
       "name": "Test Step",
@@ -172,7 +194,24 @@
             "change": "+10"
           }
         ]
-      }
+      },
+      "spellChoices": [
+        {
+          "name": "Test Step Cantrip",
+          "from": {
+            "classes": [
+              "any"
+            ],
+            "levels": [
+              0,
+              0
+            ],
+            "notSpells": [
+              "Eldritch Blast"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Test Mastery",
@@ -276,7 +315,24 @@
           "code": "if (v.WeaponName == \"eldritch blast\") output.extraDmg += 2;",
           "explanation": "My Eldritch Blast deals 2 extra damage"
         }
-      }
+      },
+      "spellChoices": [
+        {
+          "name": "Test Spark Ritual",
+          "from": {
+            "classes": [
+              "wizard"
+            ],
+            "levels": [
+              1,
+              2
+            ],
+            "ritual": true
+          },
+          "count": 2,
+          "frequency": "once per long rest"
+        }
+      ]
     },
     {
       "name": "Test Chain Link",

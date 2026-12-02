@@ -1,6 +1,7 @@
 import { CLASS_FRAMES } from '../../classes.js';
 import { emptyFeature, type Draft, type Feature } from '../../wizard/draft.js';
 import type { Texts } from '../i18n.js';
+import { ABILITY_NAMES } from '../../design.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
@@ -67,6 +68,8 @@ function extras(f: Feature, t: Texts): string[] {
   const e = t.levels.extras;
   return [
     ...(f.spells?.length ? [e.spells] : []),
+    ...(f.spellChoices?.length ? [e.spellChoices] : []),
+    ...(f.additional ? [e.additional] : []),
     ...(f.spellChanges?.length ? [e.spellChanges] : []),
     ...(f.mechanics && Object.keys(f.mechanics).length ? [e.mechanics] : []),
     ...(f.code && Object.keys(f.code).length ? [e.code] : []),
@@ -95,7 +98,9 @@ export function LevelsStep({ t, draft, onChange, official, retry, askClaude = nu
     onChange({ ...draft, features });
   };
 
+  const sc = draft.spellcasting;
   const additions = [
+    { title: l.spellcasting, items: sc ? [ABILITY_NAMES[sc.ability], ...(sc.list.classes ?? [])] : [] },
     { title: l.expandedSpells, items: draft.expandedSpells ?? [] },
     { title: l.pacts, items: (draft.pacts ?? []).map((p) => p.name) },
     { title: l.invocations, items: (draft.invocations ?? []).map((v) => v.name) },
