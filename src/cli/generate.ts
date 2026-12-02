@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { renderMpmbV13 } from '../render/mpmb-v13.js';
+import { renderMpmb } from '../render/mpmb.js';
 import { SubclassDesignSchema } from '../design.js';
 
 const [designFile, outDir = 'out'] = process.argv.slice(2);
@@ -11,5 +11,5 @@ if (!designFile) {
 const design = SubclassDesignSchema.parse(JSON.parse(fs.readFileSync(designFile, 'utf8')));
 fs.mkdirSync(outDir, { recursive: true });
 const file = path.join(outDir, `${design.className} - ${design.name}.js`);
-fs.writeFileSync(file, renderMpmbV13(design));
+fs.writeFileSync(file, renderMpmb(design));
 console.log('Wrote', file);

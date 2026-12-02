@@ -44,7 +44,7 @@ describe('MPMB simulation', () => {
     expect(broken).not.toBe(lolth);
     expect(sim.importScript(broken).ok).toBe(true);
     const r = sim.applyClass('Lolth Warlock 3');
-    expect([r.error, ...r.alerts, ...r.console].join()).toMatch(/(produced an error|produces the error)[\s\S]*boom/); // v13 and v14 word it differently
+    expect([r.error, ...r.alerts, ...r.console].join()).toMatch(/(produced an error|produces the error)[\s\S]*boom/);
   });
 
   it('class frames match MPMB\'s ClassList', () => {

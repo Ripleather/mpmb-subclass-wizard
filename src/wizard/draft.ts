@@ -2,7 +2,7 @@
 // Export turns it into an MPMB script; opening a script turns it back into a draft.
 import { SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, type ClassKey } from '../classes.js';
-import { readDesign, renderMpmbV13, DESIGN_MARKER } from '../render/mpmb-v13.js';
+import { readDesign, renderMpmb, DESIGN_MARKER } from '../render/mpmb.js';
 
 /** Same shape as a design, but fields may still be empty or missing. */
 export type Draft = SubclassDesign;
@@ -82,7 +82,7 @@ export function exportScript(draft: Draft, today = new Date()): ExportResult {
   if (found.length) return { ok: false, problems: found };
   const design = SubclassDesignSchema.parse(cleanDraft(draft));
   const fileName = `${CLASS_FRAMES[design.className].name} - ${design.name}.js`.replace(/[\\/:*?"<>|]/g, '_');
-  return { ok: true, fileName, content: renderMpmbV13(design, today) };
+  return { ok: true, fileName, content: renderMpmb(design, today) };
 }
 
 export type OpenResult = { ok: true; draft: Draft } | { ok: false; reason: 'notFromWizard' | 'damaged'; detail?: string };

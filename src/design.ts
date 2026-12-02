@@ -44,6 +44,8 @@ export const CODE_HOOKS = {
   spellAdd: ['spellKey', 'spellObj', 'spName', 'isDuplicate'],
   /** Adds to spell attacks, spell save DCs or the number of prepared spells. */
   spellCalc: ['type', 'spellcasters', 'ability', 'spell'],
+  /** Changes a wild shape on the Wild Shape page whenever it is (re)calculated, e.g. an extra AC option. */
+  wildshapeCallback: ['prefix', 'fieldNo', 'oWildshape', 'sCrea'],
 } as const;
 export type CodeHookName = keyof typeof CODE_HOOKS;
 
@@ -56,7 +58,7 @@ const CodeHookSchema = z.object({
 
 /** Custom code for what no ready-made attribute covers. Each hook's code must at least be valid JavaScript. */
 export const CustomCodeSchema = z
-  .object({ atkAdd: CodeHookSchema.optional(), atkCalc: CodeHookSchema.optional(), spellAdd: CodeHookSchema.optional(), spellCalc: CodeHookSchema.optional() })
+  .object({ atkAdd: CodeHookSchema.optional(), atkCalc: CodeHookSchema.optional(), spellAdd: CodeHookSchema.optional(), spellCalc: CodeHookSchema.optional(), wildshapeCallback: CodeHookSchema.optional() })
   .superRefine((c, ctx) => {
     for (const hook of Object.keys(CODE_HOOKS) as CodeHookName[]) {
       const h = c[hook];
@@ -132,6 +134,9 @@ export const SpellListSchema = z
     attackOnly: z.boolean().optional(),
   })
   .refine((l) => l.classes || l.spells || l.extraSpells, 'a spell list names class lists or spells');
+
+/** A text that is the same at every class level, or one text per class level (20 entries). */
+const PerLevelText = z.union([z.string().trim().min(1), z.array(z.string()).length(20)]);
 
 /** A number that is the same at every class level, or one number per class level (20 entries, 0 before the feature counts). */
 const PerLevel = (max: number) => z.union([z.number().int().min(0).max(max), z.array(z.number().int().min(0).max(max)).length(20)]);
@@ -258,6 +263,8 @@ const CreatureTextSchema = z.object({
   description: z.string().trim().min(1),
   minlevel: z.number().int().min(1).max(20).optional(),
   modifiers: z.array(CreatureModSchema).optional(),
+  /** On the Wild Shape page: a shorter text, or false to leave it out there. */
+  wildShapeText: z.union([z.string().trim().min(1), z.literal(false)]).optional(),
 });
 
 /**
@@ -386,6 +393,10 @@ export const CreatureSchema = z.object({
   header: z.string().trim().regex(/^\S{1,12}$/, 'one word of at most 12 characters').optional(),
   /** Always gets these special companion rules (e.g. a familiar's). */
   companionRules: CompanionRule.optional(),
+  /** Also a form on the Wild Shape page, listed under this submenu (default: its type). */
+  wildShape: z.object({ submenu: z.string().trim().min(1).optional() }).optional(),
+  /** The whole "Traits & Features" text of the form on the Wild Shape page, when the full texts do not fit there. */
+  wildShapeText: z.string().trim().min(1).optional(),
   /** Put it on a companion page when the feature is gained (the default); otherwise only offered in the page's race list. */
   addPage: z.boolean().default(true),
   /** When the feature is lost, delete its companion page instead of only clearing it. */
@@ -421,6 +432,14 @@ export const FeatureSchema = z.object({
   creatures: z.array(CreatureSchema).optional(),
   /** Options the player chooses one of, with the "Choose Feature" button. */
   choices: z.array(FeatureChoiceSchema).min(2).optional(),
+  /**
+   * The header of the Wild Shape page while the character has this feature: how often, how long, which limits.
+   * Each the same at every level, or one per class level (20 entries).
+   */
+  wildShapePage: z
+    .object({ uses: PerLevelText.optional(), duration: PerLevelText.optional(), limitations: PerLevelText.optional() })
+    .refine((w) => w.uses || w.duration || w.limitations, 'set the uses, duration or limitations')
+    .optional(),
 });
 
 /** A new pact boon that the subclass adds to the warlock's Pact Boon choices. */

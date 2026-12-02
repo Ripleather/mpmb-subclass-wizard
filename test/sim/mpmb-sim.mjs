@@ -35,6 +35,8 @@ const FIELD_DEFAULTS = {
   'Adventuring Gear Remember': 'false',
   'Highlighting': 'true',
   'Unit System': 'imperial',
+  // How wild shapes are calculated: the sheet's default setting, as its Wild Shape Options menu writes it
+  'Wildshapes.Remember': 'default!#TheListSeparator#!nothing',
 };
 // The same for the fields of each companion page: which optional sections show (image, equipment), and the
 // proficiency of each skill (a drop-down of "nothing", "proficient" and "expertise" on the Colourful sheets).
@@ -53,6 +55,8 @@ const fieldDefault = (name) => FIELD_DEFAULTS[name] ?? FIELD_DEFAULT_PATTERNS.fi
 const FIELD_VALIDATE = [
   [/^Character Level$/, 'levelFieldVal();'],
   [/(^|\.)Attack\.\d+\.Weapon Selection$/, 'ApplyWeapon(event.value);'],
+  // A Wild Shape page's form drop-downs apply the chosen creature
+  [/(^|\.)Wildshape\.Race\.\d$/, 'ApplyWildshape();'],
 ];
 const validateAction = (name) => FIELD_VALIDATE.find(([re]) => re.test(name))?.[1];
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
-import { readDesign, renderMpmbV13 } from '../src/render/mpmb-v13.js';
+import { readDesign, renderMpmb } from '../src/render/mpmb.js';
 import { SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES } from '../src/classes.js';
 import { all, creatureProblems, mechanicsOnSheet, spellChoiceEntries, spellListProblems } from './sheet-checks.js';
@@ -13,7 +13,7 @@ const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../exampl
 // Generated content is always tested with MPMB's WotC content loaded (PHB, XGtE, TCoE, ...), as players use the sheet.
 function imported(design: SubclassDesign) {
   const sim = createMpmbSim({ mpmbDir, withWotc: true });
-  const script = renderMpmbV13(design);
+  const script = renderMpmb(design);
   return { sim, script, result: sim.importScript(script) };
 }
 
@@ -51,7 +51,7 @@ describe('generated warlock subclass', () => {
   });
 
   it('carries its own design, so the wizard can reopen the file', () => {
-    expect(readDesign(renderMpmbV13(testPatron))).toEqual(SubclassDesignSchema.parse(testPatron));
+    expect(readDesign(renderMpmb(testPatron))).toEqual(SubclassDesignSchema.parse(testPatron));
   });
 
   it('survives text that could break JavaScript or the design block', () => {
@@ -419,7 +419,7 @@ describe('everything together', () => {
 
 describe('invocation menu grouping', () => {
   it('groups each invocation under what it is specific to: a pact first, then this patron', () => {
-    const script = renderMpmbV13(testPatron);
+    const script = renderMpmb(testPatron);
     const submenuOf = (name: string) => new RegExp(`AddWarlockInvocation\\("${name}[^"]*", \\{[^}]*?submenu : "([^"]+)"`).exec(script)?.[1];
     expect(submenuOf('Test Bond')).toBe('[improves Pact of the Test]');
     expect(submenuOf('Test Chain Link')).toBe('[improves Pact of the Chain]');

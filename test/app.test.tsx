@@ -6,7 +6,7 @@ import path from 'node:path';
 // @ts-expect-error plain JS module
 import { createMpmbSim } from './sim/mpmb-sim.mjs';
 import { App } from '../src/web/App.js';
-import { renderMpmbV13 } from '../src/render/mpmb-v13.js';
+import { renderMpmb } from '../src/render/mpmb.js';
 import { openScript } from '../src/wizard/draft.js';
 import { SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 
@@ -98,7 +98,7 @@ describe('the wizard', () => {
 
   it('opens the cumulative test subclass, edits it, and exports a file that works in the sheet', async () => {
     const { download } = setup();
-    await openFile(renderMpmbV13(testPatron));
+    await openFile(renderMpmb(testPatron));
     await screen.findByDisplayValue('The Test Patron');
     expect((screen.getByLabelText('Concept and theme') as HTMLTextAreaElement).value).toBe(testPatron.concept);
 
@@ -202,7 +202,7 @@ describe('the wizard', () => {
 
   it('saves as .txt inside Claude, reopens that file, and reports a cancelled download', async () => {
     const { download } = setup({ inArtifact: true });
-    await openFile(renderMpmbV13(testPatron), 'Warlock - The Test Patron.txt');
+    await openFile(renderMpmb(testPatron), 'Warlock - The Test Patron.txt');
     await screen.findByDisplayValue('The Test Patron');
     step('Export');
     click('Download Warlock - The Test Patron.txt');
@@ -210,7 +210,7 @@ describe('the wizard', () => {
     expect(await screen.findByText(/Downloaded/)).toBeTruthy();
     cleanup();
     setup({ inArtifact: true, declineDownload: true });
-    await openFile(renderMpmbV13(testPatron), 'Warlock - The Test Patron.txt');
+    await openFile(renderMpmb(testPatron), 'Warlock - The Test Patron.txt');
     await screen.findByDisplayValue('The Test Patron');
     step('Export');
     click('Download Warlock - The Test Patron.txt');
@@ -247,7 +247,7 @@ describe('the wizard', () => {
   it('opens a subclass with spellcasting, shows what it keeps, and exports it unchanged and working', async () => {
     const fighter: SubclassDesign = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../examples/test-fighter.json'), 'utf8'));
     const { download } = setup();
-    await openFile(renderMpmbV13(fighter), 'Fighter - Test Champion.js');
+    await openFile(renderMpmb(fighter), 'Fighter - Test Champion.js');
     await screen.findByDisplayValue('Test Champion');
     step('Level by level');
     expect(screen.getByText('Spellcasting')).toBeTruthy();

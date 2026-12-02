@@ -5,7 +5,7 @@ An open-source wizard that turns a homebrew D&D 5e subclass into an add-on scrip
 that works 100% when imported into the sheet, made by people who design subclasses but don't write code.
 
 Status: step 5a of the build. The generator turns a subclass design into an MPMB script for the 2014 rules,
-tested against sheet versions v13.2.3 and v14.2.0. The wizard has its four steps (sketch, reference,
+tested against sheet version v14.2.0 (the 2014 rules line; older sheets are not supported). The wizard has its four steps (sketch, reference,
 level by level, export), saves work in the browser, and reopens files it exported. Writing features in your
 own words, with Claude turning them into mechanics, comes next.
 
@@ -15,7 +15,7 @@ own words, with Claude turning them into mechanics, comes next.
 2. **Reference:** pick an official subclass of any class, or none (balance is judged across classes). The list is read live from the sheet's own
    code and MPMB's WotC content add-on; the wizard only parses that code and never runs it.
 3. **Level by level:** the features at each subclass level, with the English text for the sheet. Parts made
-   elsewhere (spellcasting, spells, mechanics, choices, custom code, pacts, invocations, creatures, companion rules) are kept as they are.
+   elsewhere (spellcasting, spells, mechanics, choices, custom code, pacts, invocations, creatures, companion rules, wild shape) are kept as they are.
 4. **Export:** one `.js` file for the sheet. It also holds the design, so the wizard can open it again.
 
 ## How "it works" is checked
@@ -39,7 +39,8 @@ matches the sheet version, so changes to PHB spells such as Hex are tested the w
 
 The simulation is calibrated against MPMB's own Lolth subclass, a script with a syntax error, a script
 that fails when run, and a feature whose code throws when chosen. For companion pages it is calibrated
-against the official Steel Defender, Drake Companion, Ranger's Companion and Undead Thralls.
+against the official Steel Defender, Drake Companion, Ranger's Companion and Undead Thralls, and for the Wild Shape page
+against the official Circle of the Moon.
 
 The final check is in the real PDF: import the file in Adobe Acrobat and choose the subclass.
 The test subclass in `examples/` passed this check in the v14 sheet, levels 1 to 20.
