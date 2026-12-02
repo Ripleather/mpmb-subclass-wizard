@@ -5,7 +5,7 @@ import { createMpmbSim } from './sim/mpmb-sim.mjs';
 import { readDesign, renderMpmbV13 } from '../src/render/mpmb-v13.js';
 import { SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { CLASS_FRAMES } from '../src/classes.js';
-import { all, mechanicsOnSheet, spellChoiceEntries, spellListProblems } from './sheet-checks.js';
+import { all, creatureProblems, mechanicsOnSheet, spellChoiceEntries, spellListProblems } from './sheet-checks.js';
 
 const mpmbDir = process.env.MPMB_DIR!;
 const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(new URL('../examples/test-patron.json', import.meta.url), 'utf8'));
@@ -59,6 +59,7 @@ describe('generated warlock subclass', () => {
       ...testPatron,
       name: "The Seer's \"Eye\"",
       features: [{ name: 'Odd */ Name', level: 1, description: ['Back\\slash, "quotes", */ and a line\nbreak', '</script> and ${template}'] }],
+      companionTemplates: undefined, // its companion rules belong to a feature that is gone
     };
     const { sim, script, result } = imported(tricky);
     expect(result).toEqual({ ok: true, alerts: [], console: [] });
@@ -72,9 +73,9 @@ describe('generated warlock subclass', () => {
 
 describe('design validation', () => {
   it('accepts a feature at any level the subclass has, and rejects levels outside 1 to 20', () => {
-    expect(SubclassDesignSchema.safeParse({ ...testPatron, features: [{ name: 'X', level: 3, description: ['y'] }] }).success).toBe(true);
+    expect(SubclassDesignSchema.safeParse({ ...testPatron, companionTemplates: undefined, features: [{ name: 'X', level: 3, description: ['y'] }] }).success).toBe(true);
     for (const level of [0, 21, 2.5]) {
-      expect(() => SubclassDesignSchema.parse({ ...testPatron, features: [{ name: 'X', level, description: ['y'] }] }), `level ${level}`).toThrow(/from level 1 up to 20/);
+      expect(() => SubclassDesignSchema.parse({ ...testPatron, companionTemplates: undefined, features: [{ name: 'X', level, description: ['y'] }] }), `level ${level}`).toThrow(/from level 1 up to 20/);
     }
   });
 
@@ -400,6 +401,18 @@ describe('everything together', () => {
     for (const o of owners.filter((x) => x.mechanics)) {
       const seen = mechanicsOnSheet(sim, o.name, o.mechanics!);
       expect(seen, `${o.name} mechanics at level 20`).toEqual(all(seen, true));
+    }
+
+    // Creatures: the features' creatures and the new pact's familiar, each on its own companion page
+    const parsed = SubclassDesignSchema.parse(testPatron);
+    const creatures = [...parsed.features.flatMap((f) => f.creatures ?? []), ...(parsed.pacts ?? []).flatMap((p) => p.creatures ?? [])].filter((c) => c.addPage);
+    expect(creatures.length).toBeGreaterThan(1);
+    const pages = sim.companions();
+    for (const c of creatures) {
+      const page = pages.find((p: any) => p.fields['Comp.Race'] === c.name);
+      expect(page, `${c.name} on a companion page`).toBeTruthy();
+      // The test warlock's code adds 1 to its spell save DCs
+      expect(creatureProblems(page, c, 20, { mods: {}, spellAbility: 'Cha', dcBonus: 1 }), `${c.name} at level 20`).toEqual([]);
     }
   });
 });

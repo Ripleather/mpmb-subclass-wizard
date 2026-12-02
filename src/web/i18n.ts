@@ -93,7 +93,7 @@ const en = {
     text: 'Text on the sheet',
     textHint: 'One line per paragraph.',
     keeps: 'Also has, kept as it is:',
-    extras: { spells: 'granted spells', spellChoices: 'spells to pick', additional: 'a note per level', spellChanges: 'spell changes', mechanics: 'mechanics', code: 'custom code', choices: (n: number) => `${n} choices` },
+    extras: { spells: 'granted spells', spellChoices: 'spells to pick', additional: 'a note per level', spellChanges: 'spell changes', mechanics: 'mechanics', code: 'custom code', choices: (n: number) => `${n} choices`, creatures: (n: number) => (n === 1 ? '1 creature' : `${n} creatures`) },
     additionsTitle: 'Additions to the class',
     additionsLead: 'Kept as they are in the export.',
     spellcasting: 'Spellcasting',
@@ -101,6 +101,7 @@ const en = {
     pacts: 'New pact boons',
     invocations: 'New invocations',
     newSpells: 'New spells',
+    companionTemplates: 'Companion rules',
   },
   export: {
     title: 'Export',
@@ -224,7 +225,7 @@ const nl: Texts = {
     text: 'Tekst op de sheet',
     textHint: 'Eén regel per alinea.',
     keeps: 'Heeft ook, blijft zoals het is:',
-    extras: { spells: 'spells die hij geeft', spellChoices: 'spells om te kiezen', additional: 'een notitie per level', spellChanges: 'aangepaste spells', mechanics: 'mechaniek', code: 'eigen code', choices: (n) => `${n} keuzes` },
+    extras: { spells: 'spells die hij geeft', spellChoices: 'spells om te kiezen', additional: 'een notitie per level', spellChanges: 'aangepaste spells', mechanics: 'mechaniek', code: 'eigen code', choices: (n) => `${n} keuzes`, creatures: (n) => (n === 1 ? '1 wezen' : `${n} wezens`) },
     additionsTitle: 'Uitbreidingen van de class',
     additionsLead: 'Blijven ongewijzigd in de export.',
     spellcasting: 'Spellcasting',
@@ -232,6 +233,7 @@ const nl: Texts = {
     pacts: 'Nieuwe pact boons',
     invocations: 'Nieuwe invocations',
     newSpells: 'Nieuwe spells',
+    companionTemplates: 'Companion-regels',
   },
   export: {
     title: 'Export',

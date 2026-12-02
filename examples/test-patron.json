@@ -78,7 +78,35 @@
             "skills": [
               "Persuasion"
             ]
-          }
+          },
+          "creatures": [
+            {
+              "name": "Test Moth",
+              "size": "Tiny",
+              "type": "Beast",
+              "alignment": "Unaligned",
+              "ac": 12,
+              "hp": 2,
+              "hitDice": {
+                "count": 1,
+                "die": 4
+              },
+              "speed": "5 ft, fly 30 ft",
+              "scores": [
+                2,
+                14,
+                8,
+                2,
+                12,
+                4
+              ],
+              "challengeRating": "0",
+              "proficiencyBonus": 2,
+              "attacksPerAction": 1,
+              "attacks": [],
+              "addPage": false
+            }
+          ]
         },
         {
           "name": "Dusk",
@@ -164,6 +192,122 @@
         "4 wards",
         "4 wards",
         "4 wards"
+      ],
+      "creatures": [
+        {
+          "name": "Test Shade",
+          "size": "Medium",
+          "type": "Undead",
+          "alignment": "Neutral Evil",
+          "ac": "11+oProf",
+          "hp": 10,
+          "hitDice": {
+            "count": 3,
+            "die": 8
+          },
+          "hpFormula": {
+            "base": 0,
+            "perClassLevel": 3,
+            "plusAbilityModifier": "Cha",
+            "atLeastNormal": true
+          },
+          "speed": "30 ft, fly 30 ft (hover)",
+          "scores": [
+            6,
+            14,
+            12,
+            10,
+            12,
+            14
+          ],
+          "damageResistances": "necrotic",
+          "conditionImmunities": "exhaustion, frightened",
+          "senses": "Darkvision 60 ft",
+          "languages": "understands the languages of its master",
+          "challengeRating": "1",
+          "proficiencyBonus": 2,
+          "proficiencyFollowsMaster": true,
+          "savesFollowMaster": true,
+          "attacksPerAction": 1,
+          "attacks": [
+            {
+              "name": "Chilling Touch",
+              "ability": "Cha",
+              "damage": {
+                "dice": 1,
+                "die": 8,
+                "type": "necrotic"
+              },
+              "range": "Melee (5 ft)",
+              "description": "",
+              "damageBonus": "oCha",
+              "abilityToDamage": false,
+              "masterSpellAttack": true
+            },
+            {
+              "name": "Wail",
+              "ability": "Cha",
+              "damage": {
+                "dice": 2,
+                "die": 6,
+                "type": "psychic"
+              },
+              "range": "15-ft cone",
+              "description": "Wis save, half damage on success",
+              "abilityToDamage": false,
+              "masterSpellAttack": true,
+              "saveDC": true,
+              "fromLevel": 14
+            }
+          ],
+          "traits": [
+            {
+              "name": "Incorporeal Movement",
+              "description": "The test shade can move through creatures and objects."
+            },
+            {
+              "name": "Twin Strike (Test Patron 10)",
+              "minlevel": 10,
+              "description": "The test shade attacks twice."
+            }
+          ],
+          "notes": [
+            {
+              "name": "Summoned",
+              "description": "Appears for 1 minute when summoned."
+            }
+          ],
+          "modifiers": [
+            {
+              "to": "all skills",
+              "add": "oProf",
+              "note": "The test shade adds its master's proficiency bonus to all its skill checks."
+            },
+            {
+              "to": "initiative",
+              "add": "max(oCha|1)",
+              "note": "The test shade adds its master's Charisma modifier (min 1) to initiative."
+            }
+          ],
+          "levelChanges": [
+            {
+              "level": 10,
+              "attacksPerAction": 2
+            },
+            {
+              "level": 14,
+              "size": "Large",
+              "attackNotes": [
+                {
+                  "attack": "Chilling Touch",
+                  "note": "Target cannot regain HP until its next turn"
+                }
+              ]
+            }
+          ],
+          "header": "Summon",
+          "removePageWhenLost": true
+        }
       ]
     },
     {
@@ -255,7 +399,50 @@
         "tools": [
           "Thieves' tools"
         ]
-      }
+      },
+      "creatures": [
+        {
+          "name": "Test Wisp",
+          "size": "Tiny",
+          "type": "Fey",
+          "alignment": "Neutral",
+          "ac": 13,
+          "hp": 4,
+          "hitDice": {
+            "count": 1,
+            "die": 4
+          },
+          "speed": "10 ft, fly 40 ft",
+          "scores": [
+            2,
+            16,
+            10,
+            8,
+            12,
+            10
+          ],
+          "skills": {
+            "Stealth": 5
+          },
+          "senses": "Darkvision 60 ft",
+          "challengeRating": "1/8",
+          "proficiencyBonus": 2,
+          "attacksPerAction": 1,
+          "attacks": [
+            {
+              "name": "Spark",
+              "ability": "Dex",
+              "damage": {
+                "dice": 1,
+                "die": 4,
+                "type": "lightning"
+              },
+              "range": "Melee (5 ft)"
+            }
+          ],
+          "companionRules": "pact of the chain familiar"
+        }
+      ]
     }
   ],
   "invocations": [
@@ -372,6 +559,32 @@
       "duration": "1 min",
       "description": "I shed dim light in a 5-ft radius; exists only through The Test Patron",
       "classes": []
+    }
+  ],
+  "companionTemplates": [
+    {
+      "name": "Test Thrall",
+      "feature": "Test Step",
+      "eligible": {
+        "types": [
+          "Undead"
+        ]
+      },
+      "header": "Thrall",
+      "notes": [
+        {
+          "name": "Undead I raise",
+          "description": "add my warlock level to their HP and my proficiency bonus to their damage"
+        }
+      ],
+      "attackBonus": {
+        "damage": "oProf"
+      },
+      "hp": {
+        "kind": "plus",
+        "base": 0,
+        "perClassLevel": 1
+      }
     }
   ]
 }

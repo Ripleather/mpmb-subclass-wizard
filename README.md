@@ -15,7 +15,7 @@ own words, with Claude turning them into mechanics, comes next.
 2. **Reference:** pick an official subclass of any class, or none (balance is judged across classes). The list is read live from the sheet's own
    code and MPMB's WotC content add-on; the wizard only parses that code and never runs it.
 3. **Level by level:** the features at each subclass level, with the English text for the sheet. Parts made
-   elsewhere (spellcasting, spells, mechanics, choices, custom code, pacts, invocations) are kept as they are.
+   elsewhere (spellcasting, spells, mechanics, choices, custom code, pacts, invocations, creatures, companion rules) are kept as they are.
 4. **Export:** one `.js` file for the sheet. It also holds the design, so the wizard can open it again.
 
 ## How "it works" is checked
@@ -26,7 +26,10 @@ in the sheet:
 
 1. **Import:** MPMB's `RunUserScript`, the routine behind "Add Extra Materials".
 2. **Choose the subclass:** the class field is set to e.g. `Test Patron Warlock 6`, and MPMB's
-   `ApplyClasses` and `UpdateLevelFeatures` run for every level from 1 to 20.
+   `ApplyClasses` runs for every level from 1 to 20. As in Acrobat, setting the character level runs that field's
+   validation, which updates everything level-dependent, companion pages included.
+   Companion pages are spawned from their template and deleted with their fields; the simulation runs the fields'
+   calculations (max HP, attack rows) the way Acrobat does, and can open a page's Companion Options menu.
 3. **Report:** any alert and any message MPMB writes to the Acrobat JavaScript console fails the test.
 
 With `withWotc`, the simulation also loads MPMB's WotC content add-on (PHB, XGtE, TCoE, ...) from
@@ -35,7 +38,8 @@ matches the sheet version, so changes to PHB spells such as Hex are tested the w
 `test/sim/acrobat-js.js` reproduces the parts of Acrobat's JavaScript engine that MPMB relies on.
 
 The simulation is calibrated against MPMB's own Lolth subclass, a script with a syntax error, a script
-that fails when run, and a feature whose code throws when chosen.
+that fails when run, and a feature whose code throws when chosen. For companion pages it is calibrated
+against the official Steel Defender, Drake Companion, Ranger's Companion and Undead Thralls.
 
 The final check is in the real PDF: import the file in Adobe Acrobat and choose the subclass.
 The test subclass in `examples/` passed this check in the v14 sheet, levels 1 to 20.

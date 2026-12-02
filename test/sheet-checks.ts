@@ -127,3 +127,104 @@ export function slotsOnSheet(sim: any): number[] {
   const f = sim.fieldValues();
   return Array.from({ length: 9 }, (_, i) => Number(f[`SpellSlots.CheckboxesSet.lvl${i + 1}`] ?? 0));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Creatures on companion pages
+
+type Creature = import('../src/design.js').Creature;
+const SIZE_NUMBER: Record<string, number> = { Gargantuan: 0, Huge: 1, Large: 2, Medium: 3, Small: 4, Tiny: 5 };
+const ABIS = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const;
+
+/** The proficiency bonus of a single-class character of this level (PHB 2014). */
+export const profBonus = (level: number) => Math.ceil(level / 4) + 1;
+
+/**
+ * Works out a modifier in MPMB's companion notation (see ModExpr in design.ts) from the rules, apart from the sheet:
+ * the creature's own ability modifiers and proficiency bonus, and its master's ("o").
+ */
+export function evalMod(expr: string | number | undefined, own: { mods: number[]; prof: number }, master: { mods: Record<string, number>; prof: number }): number {
+  if (expr === undefined || expr === '') return 0;
+  if (typeof expr === 'number') return expr;
+  let s = expr.replace(/o(Str|Dex|Con|Int|Wis|Cha)/g, (_, a) => `(${master.mods[a] ?? 0})`).replace(/oProf/g, `(${master.prof})`);
+  s = s.replace(/\b(Str|Dex|Con|Int|Wis|Cha)\b/g, (_, a) => `(${own.mods[ABIS.indexOf(a)]})`).replace(/\bProf\b/g, `(${own.prof})`);
+  s = s.replace(/(max|min)\(([^()]*)\)/g, (_, f, args) => `Math.${f}(${args.split('|').join(',')})`);
+  return Math.floor(Number(new Function(`return (${s});`)()));
+}
+
+const atLevel = <T,>(c: Creature, level: number, base: T, pick: (x: NonNullable<Creature['levelChanges']>[number]) => T | undefined): T => {
+  let v = base;
+  for (const x of [...(c.levelChanges ?? [])].sort((a, b) => a.level - b.level)) if (x.level <= level && pick(x) !== undefined) v = pick(x) as T;
+  return v;
+};
+
+/**
+ * Everything the design says the companion page of a creature shows at a class level, checked against the page:
+ * size, speed, attacks per action, proficiency bonus, hit dice, max HP, AC, the attack rows (which attacks, their
+ * notes, to hit and damage), modifiers, header and texts. `master` holds the ability modifiers of the character.
+ * Returns the problems found; none means the page is right.
+ */
+export function creatureProblems(page: { fields: Record<string, any>; ac: number }, c: Creature, classLevel: number, master: { mods: Record<string, number>; spellAbility?: string; dcBonus?: number }): string[] {
+  const f = page.fields;
+  const problems: string[] = [];
+  const expect = (what: string, seen: unknown, want: unknown) => { if (String(seen ?? '') !== String(want ?? '')) problems.push(`${what}: sheet shows "${seen ?? ''}", design says "${want ?? ''}"`); };
+  const masterProf = profBonus(classLevel);
+  const prof = c.proficiencyFollowsMaster ? masterProf : c.proficiencyBonus;
+  const mods = c.scores.map((s) => Math.floor((s - 10) / 2));
+  const own = { mods, prof };
+  const m = { mods: master.mods, prof: masterProf };
+
+  expect('creature', f['Comp.Race'], c.name);
+  expect('size', f['Comp.Desc.Size'], SIZE_NUMBER[atLevel(c, classLevel, c.size, (x) => x.size)]);
+  expect('speed', f['Comp.Use.Speed'], atLevel(c, classLevel, c.speed, (x) => x.speed));
+  expect('attacks per action', f['Comp.Use.Attack.perAction'], atLevel(c, classLevel, c.attacksPerAction, (x) => x.attacksPerAction));
+  expect('proficiency bonus', f['Comp.Use.Proficiency Bonus'], prof);
+  expect('hit dice', `${f['Comp.Use.HD.Level']}d${f['Comp.Use.HD.Die']}`, `${c.hitDiceFollowClassLevel ? classLevel : c.hitDice.count}d${c.hitDice.die}`);
+  if (c.hpFormula) {
+    const h = c.hpFormula;
+    let hp = h.base + h.perClassLevel * classLevel + (h.plusAbilityModifier ? master.mods[h.plusAbilityModifier] ?? 0 : 0);
+    if (h.atLeastNormal) hp = Math.max(hp, c.hp);
+    expect('max HP', f['Comp.Use.HP.Max'], hp);
+  }
+  if (c.header) expect('header', f['Comp.Type'], c.header);
+
+  const activeText = (xs?: { minlevel?: number }[]) => (xs ?? []).filter((x) => (x.minlevel ?? 1) <= classLevel);
+  const allMods = [...(c.modifiers ?? []), ...[c.features, c.actions, c.traits, c.notes].flatMap((xs) => activeText(xs as any).flatMap((x: any) => x.modifiers ?? []))];
+  const acBase = typeof c.ac === 'number' ? c.ac : Number(c.ac.match(/^\d+/)![0]) + evalMod(c.ac.replace(/^\d+\s*\+\s*/, ''), own, m);
+  const acMods = allMods.filter((x) => x.to === 'AC').reduce((s, x) => s + evalMod(x.add, own, m), 0);
+  expect('AC', page.ac, acBase + acMods);
+  const modField: Record<string, string> = {
+    initiative: 'Comp.Use.Combat.Init.Bonus', 'all skills': 'BlueText.Comp.Use.Skills.All.Bonus', 'all saves': 'BlueText.Comp.Use.Ability.All.ST.Bonus',
+    'passive Perception': 'BlueText.Comp.Use.Skills.Perc.Pass.Bonus',
+  };
+  for (const x of allMods.filter((y) => y.to !== 'AC')) {
+    const fld = modField[x.to] ?? (/ save$/.test(x.to) ? `BlueText.Comp.Use.Ability.${x.to.slice(0, 3)}.ST.Bonus` : undefined);
+    if (fld && !String(f[fld] ?? '').includes(String(x.add))) problems.push(`modifier ${x.add} on ${x.to} is missing (${fld} = "${f[fld] ?? ''}")`);
+  }
+
+  const traits = String(f['Comp.Use.Traits'] ?? '') + String(f['Comp.Use.Features'] ?? '') + String(f['Cnote.Left'] ?? '');
+  for (const xs of [c.features, c.actions, c.traits, c.notes]) {
+    for (const x of xs ?? []) {
+      const shown = traits.includes(x.name);
+      if (shown !== (x.minlevel ?? 1) <= classLevel) problems.push(`text "${x.name}" ${shown ? 'shown' : 'missing'} at level ${classLevel}`);
+    }
+  }
+
+  c.attacks.slice(0, 3).forEach((a, i) => {
+    const row = `Comp.Use.Attack.${i + 1}`;
+    const on = !a.fromLevel || a.fromLevel <= classLevel;
+    expect(`attack row ${i + 1}`, f[`${row}.Weapon Selection`], on ? a.name : '');
+    if (!on) return;
+    const note = atLevel(c, classLevel, '', (x) => x.attackNotes?.find((n) => n.attack.toLowerCase() === a.name.toLowerCase())?.note);
+    expect(`${a.name} description`, f[`${row}.Description`], [a.description, note].filter(Boolean).join('; '));
+    const abiMod = a.masterSpellAttack ? master.mods[master.spellAbility!] ?? 0 : a.ability === 'none' ? 0 : mods[ABIS.indexOf(a.ability)];
+    const hitProf = a.masterSpellAttack ? masterProf : prof;
+    // The sheet counts a creature as proficient with all its attacks, also those without an ability
+    const toHit = abiMod + hitProf + evalMod(a.toHit, own, m);
+    if (a.saveDC) expect(`${a.name} save DC`, f[`${row}.To Hit`], `DC ${8 + toHit + (a.masterSpellAttack ? master.dcBonus ?? 0 : 0)}`);
+    else expect(`${a.name} to hit`, f[`${row}.To Hit`], `${toHit < 0 ? '-' : '+'}${Math.abs(toHit)}`);
+    const bonus = (a.abilityToDamage ? abiMod : 0) + evalMod(a.damageBonus, own, m);
+    const dice = a.damage.dice && a.damage.die ? `${a.damage.dice}d${a.damage.die}` : '';
+    expect(`${a.name} damage`, f[`${row}.Damage`], `${dice}${bonus ? `${bonus < 0 ? '-' : '+'}${Math.abs(bonus)}` : ''}` || '0');
+  });
+  return problems;
+}

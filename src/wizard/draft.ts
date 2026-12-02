@@ -29,7 +29,7 @@ export type Problem =
 const STEP_OF_FIELD: Record<string, StepNumber> = {
   schemaVersion: 1, edition: 1, className: 1, name: 1, concept: 1, source: 1,
   reference: 2,
-  features: 3, spellcasting: 3, expandedSpells: 3, pacts: 3, invocations: 3, newSpells: 3,
+  features: 3, spellcasting: 3, expandedSpells: 3, pacts: 3, invocations: 3, newSpells: 3, companionTemplates: 3,
 };
 
 /** The draft as it goes into the file: blank lines dropped, an empty concept left out. */

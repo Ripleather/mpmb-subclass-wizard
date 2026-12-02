@@ -37,7 +37,144 @@
         "skills": [
           "Insight"
         ]
-      }
+      },
+      "creatures": [
+        {
+          "name": "Test Defender",
+          "size": "Medium",
+          "type": "Construct",
+          "alignment": "Neutral",
+          "ac": 15,
+          "hp": 12,
+          "hitDice": {
+            "count": 2,
+            "die": 8
+          },
+          "hitDiceFollowClassLevel": true,
+          "hpFormula": {
+            "base": 2,
+            "perClassLevel": 5,
+            "plusAbilityModifier": "Int"
+          },
+          "speed": "40 ft",
+          "scores": [
+            14,
+            12,
+            14,
+            4,
+            10,
+            6
+          ],
+          "saves": {
+            "Dex": 3,
+            "Con": 4
+          },
+          "skills": {
+            "Athletics": 4,
+            "Perception": 4
+          },
+          "damageImmunities": "poison",
+          "conditionImmunities": "charmed, exhaustion, poisoned",
+          "passivePerception": 14,
+          "senses": "Darkvision 60 ft",
+          "languages": "understands the languages of its creator but can't speak",
+          "challengeRating": "1",
+          "proficiencyBonus": 2,
+          "proficiencyFollowsMaster": true,
+          "attacksPerAction": 1,
+          "attacks": [
+            {
+              "name": "Force-Empowered Rend",
+              "ability": "Int",
+              "damage": {
+                "dice": 1,
+                "die": 8,
+                "type": "piercing"
+              },
+              "range": "Melee (5 ft)",
+              "description": "",
+              "damageBonus": "Prof",
+              "abilityToDamage": false,
+              "masterSpellAttack": true
+            },
+            {
+              "name": "Deflect Attack (reaction)",
+              "ability": "none",
+              "damage": {
+                "dice": 1,
+                "die": 4,
+                "type": "force"
+              },
+              "range": "Melee (5 ft)",
+              "description": "After using the reaction, the attacker takes this damage, no attack roll required",
+              "toHit": "-Prof",
+              "damageBonus": "oInt",
+              "abilityToDamage": false,
+              "fromLevel": 15
+            }
+          ],
+          "features": [
+            {
+              "name": "Creator",
+              "description": "The test defender obeys its creator and acts right after it."
+            },
+            {
+              "name": "Vigilant",
+              "description": "The test defender can't be surprised."
+            }
+          ],
+          "traits": [
+            {
+              "name": "Healing",
+              "description": "Mending restores 2d6 HP to it."
+            }
+          ],
+          "actions": [
+            {
+              "name": "Repair (3/Day)",
+              "description": "Restores 2d8 + its proficiency bonus in HP to itself or a construct within 5 ft."
+            },
+            {
+              "name": "Arcane Jolt (Test Specialist 9)",
+              "minlevel": 9,
+              "description": "Its hits can deal extra force damage or heal."
+            },
+            {
+              "name": "Improved Defender (Test Specialist 15)",
+              "minlevel": 15,
+              "description": "Its AC increases by 2.",
+              "modifiers": [
+                {
+                  "to": "AC",
+                  "add": 2,
+                  "note": "The test defender gains a +2 bonus to its AC."
+                }
+              ]
+            }
+          ],
+          "levelChanges": [
+            {
+              "level": 9,
+              "attackNotes": [
+                {
+                  "attack": "Force-Empowered Rend",
+                  "note": "Arcane Jolt (1d6): On hit, deal force damage or heal target in 30 ft"
+                }
+              ]
+            },
+            {
+              "level": 15,
+              "attackNotes": [
+                {
+                  "attack": "Force-Empowered Rend",
+                  "note": "Arcane Jolt (2d6): On hit, deal force damage or heal target in 30 ft"
+                }
+              ]
+            }
+          ],
+          "header": "Construct"
+        }
+      ]
     },
     {
       "name": "Artificer Test Feature 5",

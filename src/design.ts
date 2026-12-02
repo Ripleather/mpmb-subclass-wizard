@@ -204,6 +204,195 @@ export const SpellChangeSchema = z
   })
   .refine((c) => c.time || c.range || c.duration || c.components || c.save || c.description, 'a spell change changes at least one of time, range, duration, components, save or description');
 
+/** Creature sizes, as the companion page's size field lists them (MPMB numbers them 0 to 5, largest first). */
+export const CREATURE_SIZES = ['Gargantuan', 'Huge', 'Large', 'Medium', 'Small', 'Tiny'] as const;
+const CreatureSize = z.enum(CREATURE_SIZES);
+
+/**
+ * A modifier in MPMB's notation for the companion page: whole numbers, + - * / and brackets, the creature's own
+ * ability modifiers (Str, Dex, Con, Int, Wis, Cha) and proficiency bonus (Prof), the same of its master with an
+ * "o" in front (oInt, oProf), and min(a|b) / max(a|b). Examples: "oProf", "max(oWis|1)", "2".
+ */
+const MOD_TOKEN = /^(\d+|Str|Dex|Con|Int|Wis|Cha|Prof|oStr|oDex|oCon|oInt|oWis|oCha|oProf|min|max)$/;
+export const ModExpr = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((s) => /^[A-Za-z0-9+\-*/()| ]+$/.test(s) && (s.match(/[A-Za-z]+|\d+/g) ?? []).every((t) => MOD_TOKEN.test(t)), 'a modifier uses numbers, + - * / ( ), Str..Cha, Prof, oStr..oCha, oProf, min(a|b) or max(a|b)');
+
+/** Where a companion-page modifier goes (MPMB addMod on a creature). */
+export const CREATURE_MOD_TARGETS = ['AC', 'initiative', 'all skills', 'all saves', 'passive Perception', 'Str save', 'Dex save', 'Con save', 'Int save', 'Wis save', 'Cha save', ...SKILLS] as const;
+
+const CreatureModSchema = z.object({
+  to: z.enum(CREATURE_MOD_TARGETS),
+  add: z.union([z.number().int().min(-20).max(20), ModExpr]),
+  /** Why, shown when the player clicks the modifier field. */
+  note: z.string().trim().min(1),
+});
+
+/** An attack of a creature, in the attack rows of its companion page. */
+export const CreatureAttackSchema = z.object({
+  name: z.string().trim().min(1),
+  /** The creature's ability used for to hit (and damage), or "none". */
+  ability: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha', 'none']),
+  damage: z.object({ dice: z.number().int().min(0).max(40), die: z.number().int().min(0).max(100), type: z.string().trim().min(1) }),
+  /** E.g. "Melee (5 ft)" or "Ranged (60/240 ft)". */
+  range: z.string().trim().min(1),
+  description: z.string().trim().default(''),
+  /** Extra to hit and damage, in modifier notation, e.g. "Prof" or "oInt". */
+  toHit: ModExpr.optional(),
+  damageBonus: ModExpr.optional(),
+  /** Whether the ability modifier is added to the damage (the default) or not. */
+  abilityToDamage: z.boolean().default(true),
+  /** Use the master's spell attack (and save DC) of this subclass's class instead of the creature's own. */
+  masterSpellAttack: z.boolean().optional(),
+  /** A save instead of an attack roll: the to hit column shows the DC. */
+  saveDC: z.boolean().optional(),
+  /** Only in the attack rows from this class level on (only for the first three attacks, which fill the rows). */
+  fromLevel: z.number().int().min(2).max(20).optional(),
+});
+
+/** A text block on the companion page, from a class level on. Modifiers in it count from that level on too. */
+const CreatureTextSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  minlevel: z.number().int().min(1).max(20).optional(),
+  modifiers: z.array(CreatureModSchema).optional(),
+});
+
+/**
+ * How the creature changes from a class level on. Each entry describes the state from that level on;
+ * an attack note replaces the note of an earlier level for the same attack.
+ */
+const CreatureLevelChangeSchema = z
+  .object({
+    level: z.number().int().min(2).max(20),
+    size: CreatureSize.optional(),
+    /** The full speed from this level on, e.g. "40 ft, fly 40 ft". */
+    speed: z.string().trim().min(1).optional(),
+    attacksPerAction: z.number().int().min(1).max(10).optional(),
+    attackNotes: z.array(z.object({ attack: z.string().trim().min(1), note: z.string().trim().min(1) })).min(1).optional(),
+  })
+  .refine((c) => c.size || c.speed || c.attacksPerAction || c.attackNotes, 'a level change changes the size, speed, attacks per action or an attack note');
+
+/** Special companion rules the sheet knows (MPMB CompanionList keys). */
+export const COMPANION_RULES = { familiar: 'familiar', 'pact of the chain familiar': 'pact_of_the_chain', 'find steed mount': 'mount', 'find greater steed mount': 'steed', "ranger's companion": 'companion' } as const;
+/** Special companion rules: one the sheet knows, or the name of companion rules this subclass defines. */
+const CompanionRule = z.string().trim().min(1);
+
+const CHALLENGE_RATING = z.string().trim().regex(/^(0|1\/8|1\/4|1\/2|[1-9]|[12]\d|30)$/, 'a challenge rating like "1/4" or "2"');
+
+/**
+ * Companion rules that the player applies to a creature of their choice on a companion page, like the Beast Master's
+ * Ranger's Companion (MPMB CompanionList). The sheet offers them in each companion page's Companion Options menu,
+ * with the creatures that are eligible. Level-dependent parts follow the class level of this subclass's class.
+ */
+export const CompanionTemplateSchema = z.object({
+  name: z.string().trim().min(1),
+  /** The subclass feature that grants these rules; the sheet shows it as their origin. */
+  feature: z.string().trim().min(1),
+  /** Which creatures the menu offers; without it, none are listed, but the player can still change any creature on a page into one. */
+  eligible: z
+    .object({
+      types: z.array(z.string().trim().min(1)).min(1).optional(),
+      /** No larger than this size. */
+      maxSize: CreatureSize.optional(),
+      maxChallengeRating: CHALLENGE_RATING.optional(),
+    })
+    .refine((e) => e.types || e.maxSize || e.maxChallengeRating, 'say which creatures are eligible')
+    .optional(),
+  /** The one word at the top left of the companion page. */
+  header: z.string().trim().regex(/^\S{1,12}$/, 'one word of at most 12 characters').optional(),
+  /** Added to the actions on the 1st page, e.g. commanding the companion. */
+  actions: z.array(z.object({ type: z.enum(['action', 'bonus action', 'reaction']), name: z.string().trim().min(1) })).optional(),
+  /** Rules shown in the companion page's notes, from a class level on, with their modifiers. */
+  notes: z.array(CreatureTextSchema).min(1),
+  /** Added to the to hit and damage of all its attacks, e.g. "oProf". */
+  attackBonus: z.object({ toHit: ModExpr.optional(), damage: ModExpr.optional() }).refine((b) => b.toHit || b.damage, 'add to the to hit, the damage or both').optional(),
+  /** Added to every saving throw and skill it is proficient in, e.g. "oProf". */
+  proficientBonus: ModExpr.optional(),
+  /** Max HP: the higher of its own and base + perClassLevel × class level ("at least"), or its own plus that ("plus"). */
+  hp: z.object({ kind: z.enum(['at least', 'plus']), base: z.number().int().min(0).max(999), perClassLevel: z.number().int().min(0).max(50) }).optional(),
+  /** Changes from a class level on: attacks per Attack action, and a note on every attack. */
+  levelChanges: z
+    .array(
+      z
+        .object({ level: z.number().int().min(2).max(20), attacksPerAction: z.number().int().min(1).max(10).optional(), attackNote: z.string().trim().min(1).optional() })
+        .refine((c) => c.attacksPerAction || c.attackNote, 'a level change changes the attacks per action or the attack note'),
+    )
+    .optional(),
+});
+export type CompanionTemplate = z.infer<typeof CompanionTemplateSchema>;
+
+/**
+ * A creature that a feature brings, with its own stat block, for the companion pages (MPMB creatureOptions).
+ * Its level-dependent parts follow the class level of this subclass's class.
+ */
+export const CreatureSchema = z.object({
+  name: z.string().trim().min(1),
+  size: CreatureSize,
+  type: z.string().trim().min(1),
+  subtype: z.string().trim().min(1).optional(),
+  alignment: z.string().trim().min(1),
+  /** A number, or a number plus a modifier, e.g. "13+Prof" or "13+oProf". */
+  ac: z.union([
+    z.number().int().min(0).max(40),
+    z.string().trim().refine((s) => /^\d+\s*\+\s*\S/.test(s) && ModExpr.safeParse(s.replace(/^\d+\s*\+\s*/, '')).success, 'a number plus a modifier, like "13+Prof"'),
+  ]),
+  /** Its normal hit points, and its hit dice. */
+  hp: z.number().int().min(1).max(999),
+  hitDice: z.object({ count: z.number().int().min(1).max(40), die: z.number().int().min(4).max(20) }),
+  /** Hit dice count = class level of the master. */
+  hitDiceFollowClassLevel: z.boolean().optional(),
+  /** Max HP worked out from the master: base + perClassLevel × class level (+ an ability modifier of the master). */
+  hpFormula: z
+    .object({
+      base: z.number().int().min(0).max(999),
+      perClassLevel: z.number().int().min(0).max(50),
+      plusAbilityModifier: ABILITY.optional(),
+      /** Use the creature's normal HP when that is higher. */
+      atLeastNormal: z.boolean().optional(),
+    })
+    .optional(),
+  speed: z.string().trim().min(1),
+  scores: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]).refine((s) => s.every((n) => Number.isInteger(n) && n >= 1 && n <= 30), 'ability scores 1 to 30'),
+  /** Saving throw totals that differ from the ability modifier, e.g. { Dex: 3 }. */
+  saves: z.record(ABILITY, z.number().int().min(-10).max(30)).optional(),
+  /** Saving throws equal to the master's (MPMB savesLinked). */
+  savesFollowMaster: z.boolean().optional(),
+  /** Skill totals that differ from the ability modifier, e.g. { Perception: 4 }. */
+  skills: z.record(z.enum(SKILLS), z.number().int().min(-10).max(30)).optional(),
+  senses: z.string().trim().min(1).optional(),
+  passivePerception: z.number().int().min(0).max(40).optional(),
+  damageVulnerabilities: z.string().trim().min(1).optional(),
+  damageResistances: z.string().trim().min(1).optional(),
+  damageImmunities: z.string().trim().min(1).optional(),
+  conditionImmunities: z.string().trim().min(1).optional(),
+  languages: z.string().trim().min(1).optional(),
+  challengeRating: CHALLENGE_RATING,
+  proficiencyBonus: z.number().int().min(2).max(9),
+  /** Proficiency bonus equal to the master's. */
+  proficiencyFollowsMaster: z.boolean().optional(),
+  attacksPerAction: z.number().int().min(1).max(10),
+  attacks: z.array(CreatureAttackSchema).max(12).default([]),
+  features: z.array(CreatureTextSchema).optional(),
+  actions: z.array(CreatureTextSchema).optional(),
+  traits: z.array(CreatureTextSchema).optional(),
+  notes: z.array(CreatureTextSchema).optional(),
+  /** Modifiers on the companion page from the start, e.g. the master's proficiency bonus on all saves. */
+  modifiers: z.array(CreatureModSchema).optional(),
+  levelChanges: z.array(CreatureLevelChangeSchema).optional(),
+  /** The one word at the top left of the companion page, e.g. "Construct" or "Summon" (default "Companion"). */
+  header: z.string().trim().regex(/^\S{1,12}$/, 'one word of at most 12 characters').optional(),
+  /** Always gets these special companion rules (e.g. a familiar's). */
+  companionRules: CompanionRule.optional(),
+  /** Put it on a companion page when the feature is gained (the default); otherwise only offered in the page's race list. */
+  addPage: z.boolean().default(true),
+  /** When the feature is lost, delete its companion page instead of only clearing it. */
+  removePageWhenLost: z.boolean().optional(),
+});
+export type Creature = z.infer<typeof CreatureSchema>;
+
 /** One option of a feature the player chooses from, like a fighting style or a totem spirit. */
 export const FeatureChoiceSchema = z.object({
   name: z.string().trim().min(1),
@@ -213,6 +402,7 @@ export const FeatureChoiceSchema = z.object({
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
+  creatures: z.array(CreatureSchema).optional(),
 });
 
 /** The design of a subclass, as the wizard collects it. This is also what gets embedded in the exported .js file. */
@@ -227,6 +417,8 @@ export const FeatureSchema = z.object({
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
+  /** Creatures with their own stat block, for the companion pages. */
+  creatures: z.array(CreatureSchema).optional(),
   /** Options the player chooses one of, with the "Choose Feature" button. */
   choices: z.array(FeatureChoiceSchema).min(2).optional(),
 });
@@ -237,6 +429,7 @@ export const PactSchema = z.object({
   description: z.array(z.string().trim().min(1)).min(1),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
+  creatures: z.array(CreatureSchema).optional(),
 });
 
 /** Official pact boons a new invocation may require (2014 rules). */
@@ -251,6 +444,7 @@ export const InvocationSchema = z.object({
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
   code: CustomCodeSchema,
+  creatures: z.array(CreatureSchema).optional(),
   prerequisites: z
     .object({
       /** Minimum warlock level; invocations are first gained at level 2. */
@@ -284,6 +478,8 @@ export const SubclassDesignSchema = z
     pacts: z.array(PactSchema).optional(),
     invocations: z.array(InvocationSchema).optional(),
     newSpells: z.array(NewSpellSchema).optional(),
+    /** Companion rules the player applies to a creature of their choice, like the Beast Master's. */
+    companionTemplates: z.array(CompanionTemplateSchema).optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];
@@ -334,6 +530,46 @@ export const SubclassDesignSchema = z
     spellNames.forEach((n, i) => {
       if (spellNames.indexOf(n) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['newSpells', i, 'name'], message: `spell "${n}" is defined twice` });
     });
+    // Creatures: unique names across the subclass, and internal references that resolve
+    const owners: { path: (string | number)[]; creatures?: Creature[] }[] = [
+      ...d.features.flatMap((f, i) => [{ path: ['features', i], creatures: f.creatures }, ...(f.choices ?? []).map((c, j) => ({ path: ['features', i, 'choices', j], creatures: c.creatures }))]),
+      ...(d.pacts ?? []).map((p, i) => ({ path: ['pacts', i], creatures: p.creatures })),
+      ...(d.invocations ?? []).map((v, i) => ({ path: ['invocations', i], creatures: v.creatures })),
+    ];
+    const creatureNames: string[] = [];
+    const canCast = !!classFrame(d.className).spellcaster || !!d.spellcasting;
+    for (const { path, creatures } of owners) {
+      creatures?.forEach((c, k) => {
+        const at = [...path, 'creatures', k];
+        const issue = (sub: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...at, ...sub], message });
+        if (creatureNames.includes(c.name.toLowerCase())) issue(['name'], `creature "${c.name}" is defined twice`);
+        creatureNames.push(c.name.toLowerCase());
+        const attackNames = c.attacks.map((a) => a.name.toLowerCase());
+        attackNames.forEach((n, j) => { if (attackNames.indexOf(n) !== j) issue(['attacks', j, 'name'], `attack "${n}" appears twice`); });
+        c.attacks.forEach((a, j) => {
+          if (a.fromLevel && j > 2) issue(['attacks', j, 'fromLevel'], 'only the first three attacks fill the attack rows, so only they can start at a later level');
+          if (a.masterSpellAttack && !canCast) issue(['attacks', j, 'masterSpellAttack'], `the ${frame.name} has no spell attack to use`);
+        });
+        const levels = (c.levelChanges ?? []).map((x) => x.level);
+        levels.forEach((l, j) => { if (levels.indexOf(l) !== j) issue(['levelChanges', j, 'level'], `level ${l} appears twice; put all changes of one level together`); });
+        (c.levelChanges ?? []).forEach((x, j) => x.attackNotes?.forEach((n, m) => {
+          if (!attackNames.includes(n.attack.toLowerCase())) issue(['levelChanges', j, 'attackNotes', m, 'attack'], `"${n.attack}" is not an attack of ${c.name}`);
+          else if (attackNames.indexOf(n.attack.toLowerCase()) > 2) issue(['levelChanges', j, 'attackNotes', m, 'attack'], 'only the first three attacks are in the attack rows');
+        }));
+        const known = [...Object.keys(COMPANION_RULES), ...(d.companionTemplates ?? []).map((t) => t.name.toLowerCase())];
+        if (c.companionRules && !known.includes(c.companionRules.toLowerCase())) issue(['companionRules'], `"${c.companionRules}" is neither companion rules of the sheet (${Object.keys(COMPANION_RULES).join(', ')}) nor of this subclass`);
+      });
+    }
+
+    const templateNames = (d.companionTemplates ?? []).map((t) => t.name.toLowerCase());
+    d.companionTemplates?.forEach((t, i) => {
+      if (templateNames.indexOf(t.name.toLowerCase()) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['companionTemplates', i, 'name'], message: `companion rules "${t.name}" are defined twice` });
+      if (Object.keys(COMPANION_RULES).includes(t.name.toLowerCase())) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['companionTemplates', i, 'name'], message: `"${t.name}" is the name of companion rules the sheet has` });
+      if (!d.features.some((f) => f.name.toLowerCase() === t.feature.toLowerCase())) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['companionTemplates', i, 'feature'], message: `"${t.feature}" is not a feature of this subclass` });
+      const lv = (t.levelChanges ?? []).map((x) => x.level);
+      lv.forEach((l, j) => { if (lv.indexOf(l) !== j) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['companionTemplates', i, 'levelChanges', j, 'level'], message: `level ${l} appears twice` }); });
+    });
+
     const names = [...(d.pacts ?? []).map((p) => p.name), ...(d.invocations ?? []).map((v) => v.name)].map((n) => n.toLowerCase());
     names.forEach((n, i) => {
       if (names.indexOf(n) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['invocations'], message: `"${n}" is used twice` });
