@@ -394,12 +394,12 @@ describe('everything together', () => {
     const choice = testPatron.features.flatMap((f) => f.choices ?? []).find((c) => c.name === 'Night')!;
     const night = sim.classFeatureMenu('warlock', 'subclassfeature1.1').entries.find((e: any) => e.name === 'Night');
     clean(sim.chooseClassFeatureOption(night.selection), 'choosing Night');
-    const nightSeen = mechanicsOnSheet(sim, choice.name, choice.mechanics!);
+    const nightSeen = mechanicsOnSheet(sim, choice.name, choice.mechanics!, 20);
     expect(nightSeen, 'Night at level 20').toEqual(all(nightSeen, true));
 
     const owners = [...testPatron.features, ...(testPatron.pacts ?? []), ...(testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')];
     for (const o of owners.filter((x) => x.mechanics)) {
-      const seen = mechanicsOnSheet(sim, o.name, o.mechanics!);
+      const seen = mechanicsOnSheet(sim, o.name, o.mechanics!, 20);
       expect(seen, `${o.name} mechanics at level 20`).toEqual(all(seen, true));
     }
 
@@ -437,7 +437,7 @@ describe('generated feature mechanics', () => {
       const r = sim.applyClass(`Test Patron Warlock ${level}`);
       expect([r.error, ...r.alerts, ...r.console].filter(Boolean), `level ${level}`).toEqual([]);
       for (const f of withMechanics) {
-        const seen = mechanicsOnSheet(sim, f.name, f.mechanics!);
+        const seen = mechanicsOnSheet(sim, f.name, f.mechanics!, level);
         expect(seen, `${f.name} at level ${level}`).toEqual(all(seen, f.level <= level));
       }
     }
@@ -447,11 +447,11 @@ describe('generated feature mechanics', () => {
     const { sim } = imported(testPatron);
     sim.applyClass('Test Patron Warlock 3');
     const pact = testPatron.pacts![0];
-    const before = mechanicsOnSheet(sim, pact.name, pact.mechanics!);
+    const before = mechanicsOnSheet(sim, pact.name, pact.mechanics!, 3);
     expect(before).toEqual(all(before, false));
     const e = sim.classFeatureMenu('warlock', 'pact boon').entries.find((x: any) => x.name.startsWith(pact.name));
     expect(sim.chooseClassFeatureOption(e.selection).console).toEqual([]);
-    const after = mechanicsOnSheet(sim, pact.name, pact.mechanics!);
+    const after = mechanicsOnSheet(sim, pact.name, pact.mechanics!, 3);
     expect(after).toEqual(all(after, true));
   });
 
@@ -461,11 +461,11 @@ describe('generated feature mechanics', () => {
     const pactEntry = sim.classFeatureMenu('warlock', 'pact boon').entries.find((x: any) => x.name.startsWith('Pact of the Test'));
     sim.chooseClassFeatureOption(pactEntry.selection);
     for (const inv of (testPatron.invocations ?? []).filter((i) => i.mechanics)) {
-      const before = mechanicsOnSheet(sim, inv.name, inv.mechanics!);
+      const before = mechanicsOnSheet(sim, inv.name, inv.mechanics!, 5);
       expect(before, `${inv.name} before`).toEqual(all(before, false));
       const e = sim.classFeatureMenu('warlock', 'eldritch invocations').entries.find((x: any) => x.name.startsWith(inv.name));
       expect(sim.chooseClassFeatureOption(e.selection).console).toEqual([]);
-      const after = mechanicsOnSheet(sim, inv.name, inv.mechanics!);
+      const after = mechanicsOnSheet(sim, inv.name, inv.mechanics!, 5);
       expect(after, `${inv.name} after`).toEqual(all(after, true));
     }
   });

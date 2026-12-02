@@ -35,6 +35,8 @@ const FIELD_DEFAULTS = {
   'Adventuring Gear Remember': 'false',
   'Highlighting': 'true',
   'Unit System': 'imperial',
+  // The carrying capacity multiplier in the Equipment section
+  'Carrying Capacity Multiplier': '1',
   // How wild shapes are calculated: the sheet's default setting, as its Wild Shape Options menu writes it
   'Wildshapes.Remember': 'default!#TheListSeparator#!nothing',
 };
@@ -67,7 +69,16 @@ const spawnedPage = (name) => { const m = /^P(\d+)\./.exec(name); return m ? Num
 // the ability of an attack row.
 const FIELD_TYPES = [
   [/(^|\.)Attack\.\d+\.Mod$/, 'combobox'],
+  [/^Spell DC \d Mod$/, 'combobox'],
 ];
+// The items of drop-downs whose value MPMB reads back as text: an ability save DC's ability on the 1st page.
+const FIELD_ITEMS = [
+  [/^Spell DC \d Mod$/, ['', 'Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha', 'HoS']],
+];
+// Tooltips of the real PDF that MPMB uses to remember settings: the skills are sorted alphabetically.
+const FIELD_USERNAMES = {
+  'Text.SkillsNames': 'alphabeta',
+};
 
 /**
  * @param {object} options
@@ -82,7 +93,7 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
   const validating = new Set();
   const field = (name) => {
     if (!fields.has(name)) {
-      const store = { value: fieldDefault(name), defaultValue: fieldDefault(name), type: FIELD_TYPES.find(([re]) => re.test(name))?.[1] ?? 'text', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: spawnedPage(name), rect: [0, 0, 0, 0], checked: {} };
+      const store = { value: fieldDefault(name), defaultValue: fieldDefault(name), type: FIELD_TYPES.find(([re]) => re.test(name))?.[1] ?? 'text', name, display: 0, readonly: false, userName: FIELD_USERNAMES[name] ?? '', submitName: '', currentValueIndices: 0, page: spawnedPage(name), rect: [0, 0, 0, 0], checked: {} };
       // Check boxes: Acrobat keeps a checked state per widget, which checkThisBox sets and isBoxChecked reads
       store.checkThisBox = (i, b) => { store.checked[i] = b !== false; };
       store.isBoxChecked = (i) => !!store.checked[i];
@@ -90,6 +101,10 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
         get: (t, p) => (p in t ? t[p] : p === Symbol.toPrimitive ? undefined : anyStub()),
         // Acrobat stores line breaks in a text field's value as "\r"; MPMB relies on that when it replaces text
         set: (t, p, v) => {
+          // A drop-down with known items: its value and selected index follow each other, as in Acrobat
+          const items = FIELD_ITEMS.find(([re]) => re.test(name))?.[1];
+          if (items && p === 'currentValueIndices') { t.currentValueIndices = Number(v); t.value = items[Number(v)] ?? ''; return true; }
+          if (items && p === 'value' && items.includes(String(v))) t.currentValueIndices = items.indexOf(String(v));
           if (p === 'value' && typeof v === 'string') v = v.replace(/\r\n|\n/g, '\r');
           const action = p === 'value' ? validateAction(name) : undefined;
           if (action && !validating.has(name) && String(v) !== String(t.value)) {
@@ -326,6 +341,15 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
       let error = null;
       try { run('MakeCompMenu_CompOptions(__pre, __sel);'); } catch (e) { error = String(e); }
       return { error, alerts: takeAlerts(), console: takeConsole() };
+    },
+    /**
+     * The character's max HP calculation, as the tooltip of the HP field shows it. The HP field's calculation
+     * runs it; here with the "don't change the max HP" setting, so that only the calculation is read.
+     */
+    hitPoints() {
+      run('SetHPTooltip(true, false);');
+      const [average, fixed, max] = String(run('How("HP Max")')).split(',').map(Number);
+      return { average, fixed, max, tooltip: String(run('Who("HP Max")')) };
     },
     /** Runs code inside the sheet; for diagnostics. */
     evaluate(code) { return run(code); },

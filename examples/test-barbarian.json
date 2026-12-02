@@ -19,8 +19,31 @@
       "mechanics": {
         "action": "bonus action",
         "uses": {
-          "count": "proficiency bonus",
-          "recovery": "long rest"
+          "count": [
+            0,
+            0,
+            2,
+            2,
+            2,
+            3,
+            3,
+            3,
+            3,
+            3,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            5
+          ],
+          "recovery": "day",
+          "alsoWith": "SS 2+",
+          "name": "Test Fury"
         },
         "skills": [
           "Insight"
@@ -53,6 +76,17 @@
       "mechanics": {
         "resistances": [
           "Psychic"
+        ],
+        "extraUses": [
+          {
+            "name": "Test Howl",
+            "count": {
+              "abilityModifier": "Con"
+            },
+            "recovery": "short rest",
+            "alsoWith": "1 HD",
+            "addToExisting": true
+          }
         ]
       }
     },
@@ -62,7 +96,31 @@
       "description": [
         "At 10th level, the test barbarian gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "abilityScores": {
+          "increase": [
+            2,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          "increaseUpTo": [
+            24,
+            0,
+            24,
+            0,
+            0,
+            0
+          ]
+        },
+        "carryingCapacity": 2,
+        "saveNotes": [
+          "Adv. on Str checks while raging"
+        ]
+      }
     },
     {
       "name": "Barbarian Test Feature 14",
@@ -70,7 +128,24 @@
       "description": [
         "At 14th level, the test barbarian gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "abilityScores": {
+          "setTo": [
+            0,
+            0,
+            19,
+            0,
+            0,
+            0
+          ],
+          "text": "Constitution becomes 19 if it is lower"
+        },
+        "extraHp": {
+          "flat": 5,
+          "perClassLevel": 2
+        }
+      }
     }
   ],
   "spellcasting": {

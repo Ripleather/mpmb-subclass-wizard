@@ -53,6 +53,21 @@
         ],
         "skills": [
           "Intimidation"
+        ],
+        "extraUses": [
+          {
+            "name": "Test Spark Burst",
+            "count": "proficiency bonus",
+            "recovery": "long rest",
+            "note": "1d6"
+          }
+        ],
+        "skillsText": "Choose one from Arcana or History",
+        "immunities": [
+          "disease"
+        ],
+        "saveNotes": [
+          "Magic can't put me to sleep"
         ]
       },
       "code": {
@@ -337,7 +352,34 @@
             "mode": "walk",
             "change": "+10"
           }
-        ]
+        ],
+        "advantages": [
+          {
+            "on": "Stealth",
+            "advantage": true
+          },
+          {
+            "on": "Initiative",
+            "advantage": true
+          },
+          {
+            "on": "Dex",
+            "advantage": false
+          }
+        ],
+        "modifiers": [
+          {
+            "to": "initiative",
+            "add": "Cha",
+            "note": "Test Step: I add my Charisma modifier to initiative."
+          },
+          {
+            "to": "Perception",
+            "add": "max(Cha|1)",
+            "note": "Test Step: keen senses."
+          }
+        ],
+        "carryingCapacity": 2
       },
       "spellChoices": [
         {
@@ -375,7 +417,45 @@
         "armorClass": {
           "bonus": 1,
           "note": "Test Mastery"
-        }
+        },
+        "extraHp": {
+          "perClassLevel": 1
+        },
+        "abilityScores": {
+          "increase": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2
+          ],
+          "maximum": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            22
+          ]
+        },
+        "notes": [
+          {
+            "name": "Test Table",
+            "lines": [
+              "Roll a d4 when the test magic flares.",
+              " • 1-2: nothing happens",
+              " • 3-4: a test happens"
+            ]
+          },
+          {
+            "name": "Test Page Three",
+            "lines": [
+              "A short note on the 3rd page."
+            ],
+            "onThirdPage": true
+          }
+        ]
       },
       "code": {
         "spellAdd": {
@@ -398,6 +478,13 @@
         },
         "tools": [
           "Thieves' tools"
+        ],
+        "modifiers": [
+          {
+            "to": "Cha save DC",
+            "add": 1,
+            "note": "Pact of the Test: +1 to my Charisma save DC."
+          }
         ]
       },
       "creatures": [

@@ -12,30 +12,58 @@ const SKILL_ABBR: Record<string, string> = {
  * For each mechanic of a feature, pact or invocation: is it on the simulated sheet right now?
  * `owner` is its name, which the sheet uses in the source of everything it adds.
  */
-export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics): Record<string, boolean> {
+export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics, classLevel?: number): Record<string, boolean> {
   const fields: Record<string, string> = sim.fieldValues();
   const p = sim.profs();
-  const fromOwner = (srcs: unknown) => (Array.isArray(srcs) ? srcs : srcs && typeof srcs === 'object' ? Object.keys(srcs) : []).some((s) => String(s).includes(owner));
+  const has = (srcs: unknown) => (Array.isArray(srcs) ? srcs : srcs && typeof srcs === 'object' ? Object.keys(srcs) : []);
+  const fromOwner = (srcs: unknown) => has(srcs).some((s) => String(s).includes(owner));
   const fieldWith = (prefix: RegExp, value: string) => Object.entries(fields).some(([k, v]) => prefix.test(k) && String(v) === value);
   const out: Record<string, boolean> = {};
+  const RECOVERY_SHORT: Record<string, string> = { 'short rest': 'SR', 'long rest': 'LR', dawn: 'Dawn', day: 'Day' };
+  /** The Limited Features row of a name: its number of uses and its recovery column. */
+  const limitedRow = (name: string) => {
+    const row = Object.entries(fields).find(([k, v]) => /^Limited Feature \d+$/.test(k) && (v === name || String(v).startsWith(`${name} (`)))?.[0].split(' ').pop();
+    return row ? { name: fields[`Limited Feature ${row}`], max: fields[`Limited Feature Max Usages ${row}`], recovery: fields[`Limited Feature Recovery ${row}`] } : null;
+  };
+  const recoveryShown = (recovery: string, alt?: string) => (alt ? `${RECOVERY_SHORT[recovery] ?? recovery}/${alt}` : recovery);
 
   if (m.action) {
     const prefix = { action: /^Action \d+$/, 'bonus action': /^Bonus Action \d+$/, reaction: /^Reaction \d+$/ }[m.action];
-    out[`${m.action}`] = fieldWith(prefix, owner);
+    out[`${m.action}`] = fieldWith(prefix, m.uses?.name ?? owner);
   }
   if (m.uses) {
-    const row = Object.entries(fields).find(([k, v]) => /^Limited Feature \d+$/.test(k) && (v === owner || String(v).startsWith(`${owner} (`)))?.[0].split(' ').pop();
-    out['uses'] = !!row && fields[`Limited Feature Recovery ${row}`] === m.uses.recovery;
+    const row = limitedRow(m.uses.name ?? owner);
+    const alt = Array.isArray(m.uses.alsoWith) ? (classLevel ? m.uses.alsoWith[classLevel - 1] : undefined) : m.uses.alsoWith;
+    const count = Array.isArray(m.uses.count) ? (classLevel ? m.uses.count[classLevel - 1] : undefined) : typeof m.uses.count === 'number' ? m.uses.count : undefined;
+    out['uses'] = !!row && String(row.recovery) === recoveryShown(m.uses.recovery, alt || undefined) && (count === undefined || Number(row.max) === count);
+  }
+  for (const x of m.extraUses ?? []) {
+    const row = limitedRow(x.name);
+    out[`uses ${x.name}`] = !!row && String(row.recovery) === recoveryShown(x.recovery, x.alsoWith) && (!x.note || String(row.name) === `${x.name} (${x.note})`) && (typeof x.count !== 'number' || Number(row.max) === x.count);
   }
   for (const a of m.armor ?? []) out[`armor ${a}`] = fromOwner(p.armour?.[a === 'shields' ? 'shields' : a]);
   if (m.weapons?.simple) out['simple weapons'] = fromOwner(p.weapon?.simple);
   if (m.weapons?.martial) out['martial weapons'] = fromOwner(p.weapon?.martial);
   for (const s of m.skills ?? []) out[`skill ${s}`] = fromOwner(p.skill?.[SKILL_ABBR[s]]);
+  if (m.skillsText) out['skills text'] = Object.entries(p.skill?.descrTxt ?? {}).some(([k, v]) => k.includes(owner) && v === m.skillsText);
   for (const s of m.saves ?? []) out[`save ${s}`] = fromOwner(p.save?.[s]);
   for (const t of m.tools ?? []) out[`tool ${t}`] = fromOwner(p.tool?.[t.toLowerCase()]);
   for (const l of m.languages ?? []) out[`language ${l}`] = fromOwner(p.language?.[l.toLowerCase()]);
   for (const r of m.resistances ?? []) out[`resistance ${r}`] = fromOwner(p.resistance?.[r.toLowerCase()]?.src);
   for (const a of m.saveAdvantages ?? []) out[`advantage vs ${a}`] = fromOwner(p.savetxt?.adv_vs?.[a.toLowerCase()]?.src);
+  for (const a of m.immunities ?? []) out[`immune to ${a}`] = fromOwner(p.savetxt?.immune?.[a.toLowerCase()]?.src);
+  for (const a of m.saveNotes ?? []) out[`save note ${a}`] = fromOwner(p.savetxt?.text?.[a.toLowerCase()]?.src);
+  for (const a of m.advantages ?? []) {
+    const key = a.on === 'Initiative' ? 'Init' : a.on === 'Attack' ? 'Att' : (SKILL_ABBR as Record<string, string>)[a.on] ?? `${a.on} ST`;
+    out[`${a.advantage ? 'advantage' : 'disadvantage'} on ${a.on}`] = Object.entries(p.advantage?.[key] ?? {}).some(([k, v]) => k.includes(owner) && v === a.advantage);
+  }
+  for (const x of m.modifiers ?? []) {
+    const fld = x.to === 'initiative' ? 'Init Bonus' : x.to === 'all skills' ? 'All Skills Bonus' : x.to === 'all saves' ? 'All ST Bonus' : x.to === 'passive Perception' ? 'Passive Perception Bonus'
+      : / save DC$/.test(x.to) ? null : / save$/.test(x.to) ? `${x.to.slice(0, 3)} ST Bonus` : `${SKILL_ABBR[x.to]} Bonus`;
+    // A save DC modifier goes to the 1st page's ability save DC that uses that ability, if any
+    const target = fld ?? Object.keys(fields).find((k) => /^Spell DC \d Mod$/.test(k) && String(fields[k]).includes(x.to.slice(0, 3)))?.replace('Mod', 'Bonus');
+    out[`modifier on ${x.to}`] = !!target && String(fields[target] ?? '').includes(String(x.add));
+  }
   for (const v of m.vision ?? []) {
     const ranges = p.vision?.[v.type.toLowerCase()]?.ranges ?? {};
     out[`vision ${v.type}`] = Object.entries(ranges).some(([k, r]) => k.includes(owner) && Number(r) === v.range);
@@ -46,6 +74,22 @@ export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics): Record<
   }
   if (m.armorClass) {
     out['armor class'] = Object.values(p.specialarmour ?? {}).some((x: any) => String(x.source).includes(owner) && x.mod === m.armorClass!.bonus);
+  }
+  if (m.carryingCapacity !== undefined) {
+    out['carrying capacity'] = Object.entries(p.carryingcapacity ?? {}).some(([k, v]) => k.includes(owner) && v === m.carryingCapacity) && Number(fields['Carrying Capacity Multiplier']) === m.carryingCapacity;
+  }
+  if (m.extraHp) {
+    const tip = sim.hitPoints().tooltip as string;
+    const n = (m.extraHp.flat ?? 0) + (m.extraHp.perClassLevel ?? 0) * (classLevel ?? 0);
+    out['extra hit points'] = tip.includes(`${classLevel ? `+ ${n} ` : ''}from ${owner}`);
+  }
+  if (m.abilityScores) {
+    const stats = JSON.parse(sim.evaluate('JSON.stringify(CurrentStats)'));
+    out['ability scores'] = Object.values(stats.txts ?? {}).some((t: any) => Object.keys(t).some((k) => k.includes(owner)));
+  }
+  for (const n of m.notes ?? []) {
+    const fld = Object.entries(fields).find(([k, v]) => (n.onThirdPage ? k === 'Extra.Notes' : /Notes\.(Left|Right)$/.test(k)) && String(v).includes(`#◆ ${n.name}#`));
+    out[`note ${n.name}`] = !!fld;
   }
   return out;
 }
