@@ -35,6 +35,94 @@ const SixNumbers = z.tuple([z.number().int(), z.number().int(), z.number().int()
 const Maximum = z.union([z.number().int().min(0).max(30), z.string().regex(/^[+-]\d+$/, 'a number or a change like "+2"')]);
 const SixMaximums = z.tuple([Maximum, Maximum, Maximum, Maximum, Maximum, Maximum]);
 
+/** A weapon or attack the feature adds to the sheet's attack options (MPMB WeaponsList). */
+export const WeaponSchema = z.object({
+  name: z.string().trim().min(1),
+  /** Other names the sheet recognizes it by when typed in an attack line. */
+  otherNames: z.array(z.string().trim().min(1)).optional(),
+  /** The proficiency it falls under: Simple, Martial, Natural (always proficient), Cantrip, Spell, Improvised, or a weapon type such as "Longsword". */
+  type: z.string().trim().min(1),
+  ability: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha', 'none']),
+  damage: z.object({ dice: z.number().int().min(0).max(40), die: z.number().int().min(0).max(100), type: z.string().trim().min(1) }),
+  /** E.g. "Melee", "Melee, 20/60 ft", "120 ft". */
+  range: z.string().trim().min(1),
+  description: z.string().trim().default(''),
+  /** The list it is sorted under in the attack drop-down. */
+  list: z.enum(['melee', 'ranged', 'spell', 'improvised', 'natural']).optional(),
+  weight: z.number().min(0).max(1000).optional(),
+  abilityToDamage: z.boolean().default(true),
+  /** Extra to hit and damage, in MPMB's modifier notation. */
+  toHit: z.union([z.number().int().min(-20).max(20), CharModExpr]).optional(),
+  damageBonus: z.union([z.number().int().min(-20).max(20), CharModExpr]).optional(),
+  /** A save instead of an attack roll: the to hit column shows the DC. */
+  saveDC: z.boolean().optional(),
+  /** Uses the character's best spellcasting ability, or the spell attack of this subclass's class. */
+  spellcastingAbility: z.boolean().optional(),
+  classSpellAttack: z.boolean().optional(),
+  monkWeapon: z.boolean().optional(),
+  magic: z.boolean().optional(),
+  /** Not a weapon for features that work on weapons (e.g. an unarmed strike-like ability). */
+  notAWeapon: z.boolean().optional(),
+  /** Always proficient (true), or never (false); otherwise by type. */
+  alwaysProficient: z.boolean().optional(),
+  /** The ammunition it uses, e.g. "arrow". */
+  ammo: z.string().trim().min(1).optional(),
+  /** Also gets what features do for this existing weapon, e.g. "longsword". */
+  baseWeapon: z.string().trim().min(1).optional(),
+  /** Put it in a free attack line when the feature is gained (the default). */
+  selectNow: z.boolean().default(true),
+});
+
+/** Armor the feature adds, e.g. an unarmored defense (MPMB ArmourList). */
+export const ArmorSchema = z.object({
+  name: z.string().trim().min(1),
+  /** A number, or a number plus ability modifiers, e.g. "13" or "10+Con". The Dex modifier is added by type. */
+  ac: z.union([z.number().int().min(0).max(30), z.string().trim().regex(/^\d+(\+(Str|Con|Int|Wis|Cha))*$/, 'like "10+Con"')]),
+  /** light, medium or heavy armor, or none for unarmored. */
+  type: z.enum(['light', 'medium', 'heavy', 'none']),
+  /** The maximum Dex modifier added, or -10 to add none. */
+  maxDex: z.number().int().min(-10).max(10).optional(),
+  stealthDisadvantage: z.boolean().optional(),
+  strengthRequired: z.number().int().min(0).max(30).optional(),
+  weight: z.number().min(0).max(1000).optional(),
+  magic: z.boolean().optional(),
+  /** Its AC also counts in wild shape. */
+  affectsWildShape: z.boolean().optional(),
+  /** Wear it when the feature is gained, if it gives a higher AC (the default). */
+  selectNow: z.boolean().default(true),
+});
+
+/** Ammunition the feature adds (MPMB AmmoList). */
+export const AmmoSchema = z.object({
+  name: z.string().trim().min(1),
+  icon: z.enum(['Arrows', 'Axes', 'Bullets', 'Daggers', 'Flasks', 'Hammers', 'Javelins', 'Needles', 'Spears', 'Vials']),
+  weight: z.number().min(0).max(100).optional(),
+  magic: z.boolean().optional(),
+  otherNames: z.array(z.string().trim().min(1)).optional(),
+});
+
+/** Items and feats a feature puts on the sheet: its own weapons, armor and ammunition, and things the sheet already knows by name. */
+export const ItemsSchema = z
+  .object({
+    weapons: z.array(WeaponSchema).optional(),
+    armor: z.array(ArmorSchema).optional(),
+    ammo: z.array(AmmoSchema).optional(),
+    /** Attacks the sheet knows, by name, put in a free attack line. */
+    addWeapons: z.array(z.string().trim().min(1)).optional(),
+    /** Armor the sheet knows, by name, worn if it gives a higher AC. */
+    addArmor: z.string().trim().min(1).optional(),
+    /** A shield, with its AC bonus and weight. */
+    shield: z.object({ name: z.string().trim().min(1), ac: z.number().int().min(0).max(10), weight: z.number().min(0).max(100) }).optional(),
+    /** Ammunition the sheet knows (or this feature adds), with an amount. */
+    addAmmo: z.array(z.object({ name: z.string().trim().min(1), amount: z.number().int().min(1).max(999) })).optional(),
+    /** Magic items the sheet knows, by name; overflow puts it on the overflow page. */
+    magicItems: z.array(z.object({ name: z.string().trim().min(1), overflow: z.boolean().optional() })).optional(),
+    /** Feats the sheet knows, by name, with a choice where the feat has them (e.g. Magic Initiate: "wizard"). */
+    feats: z.array(z.object({ name: z.string().trim().min(1), choice: z.string().trim().min(1).optional() })).optional(),
+  })
+  .optional();
+export type Items = z.infer<typeof ItemsSchema>;
+
 /** The everyday mechanics a feature, pact or invocation puts on the sheet. */
 export const MechanicsSchema = z
   .object({
@@ -490,6 +578,7 @@ export const FeatureChoiceSchema = z.object({
   spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
+  items: ItemsSchema,
   code: CustomCodeSchema,
   creatures: z.array(CreatureSchema).optional(),
 });
@@ -505,6 +594,7 @@ export const FeatureSchema = z.object({
   spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
+  items: ItemsSchema,
   code: CustomCodeSchema,
   /** Creatures with their own stat block, for the companion pages. */
   creatures: z.array(CreatureSchema).optional(),
@@ -525,6 +615,7 @@ export const PactSchema = z.object({
   name: z.string().trim().regex(/^Pact of /, 'a pact name starts with "Pact of "'),
   description: z.array(z.string().trim().min(1)).min(1),
   mechanics: MechanicsSchema,
+  items: ItemsSchema,
   code: CustomCodeSchema,
   creatures: z.array(CreatureSchema).optional(),
 });
@@ -540,6 +631,7 @@ export const InvocationSchema = z.object({
   spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
   mechanics: MechanicsSchema,
+  items: ItemsSchema,
   code: CustomCodeSchema,
   creatures: z.array(CreatureSchema).optional(),
   prerequisites: z

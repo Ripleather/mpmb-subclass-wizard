@@ -83,7 +83,27 @@
             4
           ]
         }
-      ]
+      ],
+      "items": {
+        "weapons": [
+          {
+            "name": "Test Claws",
+            "otherNames": [
+              "Test Talons"
+            ],
+            "type": "Natural",
+            "ability": "Str",
+            "damage": {
+              "dice": 1,
+              "die": 6,
+              "type": "slashing"
+            },
+            "range": "Melee",
+            "description": "Finesse",
+            "alwaysProficient": true
+          }
+        ]
+      }
     },
     {
       "name": "Fighter Test Feature 7",

@@ -76,6 +76,7 @@ function extras(f: Feature, t: Texts): string[] {
     ...(f.choices?.length ? [e.choices(f.choices.length)] : []),
     ...(f.creatures?.length ? [e.creatures(f.creatures.length)] : []),
     ...(f.wildShapePage ? [e.wildShape] : []),
+    ...(f.items ? [e.items] : []),
   ];
 }
 
