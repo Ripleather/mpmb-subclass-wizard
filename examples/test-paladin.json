@@ -49,6 +49,22 @@
       "mechanics": {
         "resistances": [
           "Psychic"
+        ],
+        "attackEffects": [
+          {
+            "attacks": "spells",
+            "damageTypes": [
+              "Fire",
+              "Radiant"
+            ],
+            "damage": {
+              "abilityModifier": "Cha"
+            }
+          },
+          {
+            "attacks": "melee weapons",
+            "countsAsMagical": true
+          }
         ]
       }
     },

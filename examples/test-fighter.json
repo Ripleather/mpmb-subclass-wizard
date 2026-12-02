@@ -24,6 +24,12 @@
         },
         "skills": [
           "Insight"
+        ],
+        "attackEffects": [
+          {
+            "attacks": "weapons",
+            "critRange": 19
+          }
         ]
       },
       "additional": [
@@ -214,7 +220,15 @@
       "description": [
         "At 15th level, the test fighter gains this feature",
         "It exists to prove the sheet shows it at the right level"
-      ]
+      ],
+      "mechanics": {
+        "attackEffects": [
+          {
+            "attacks": "weapons",
+            "critRange": 18
+          }
+        ]
+      }
     },
     {
       "name": "Fighter Test Feature 18",

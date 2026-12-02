@@ -123,6 +123,88 @@ export const ItemsSchema = z
   .optional();
 export type Items = z.infer<typeof ItemsSchema>;
 
+/** A text that is the same at every class level, or one text per class level (20 entries). */
+const PerLevelText = z.union([z.string().trim().min(1), z.array(z.string()).length(20)]);
+
+/** A number that is the same at every class level, or one number per class level (20 entries, 0 before the feature counts). */
+const PerLevel = (max: number) => z.union([z.number().int().min(0).max(max), z.array(z.number().int().min(0).max(max)).length(20)]);
+
+/** Which attacks an attack effect changes: the kind of attack, narrowed down by each further condition that is given. */
+export const ATTACK_KINDS = ['weapons', 'melee weapons', 'ranged weapons', 'thrown weapons', 'unarmed strike', 'natural weapons', 'spells', 'cantrips', 'weapons and cantrips', 'all attacks'] as const;
+const SPELL_KINDS = new Set<string>(['spells', 'cantrips', 'weapons and cantrips', 'all attacks']);
+const WEAPON_KINDS = new Set<string>(['weapons', 'melee weapons', 'ranged weapons', 'thrown weapons', 'unarmed strike', 'natural weapons', 'weapons and cantrips', 'all attacks']);
+
+/** An amount added to attack or damage rolls: fixed, one per class level (20 entries), the proficiency bonus or an ability modifier. */
+const AttackAmount = z.union([
+  z.number().int().min(-10).max(20),
+  z.array(z.number().int().min(-10).max(20)).length(20),
+  z.literal('proficiency bonus'),
+  z.object({ abilityModifier: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']), atLeast: z.number().int().min(0).max(5).optional() }),
+]);
+
+/**
+ * A change to attacks in the sheet's attack section, as official subclasses do with their own code (MPMB
+ * calcChanges.atkAdd and atkCalc), e.g. Divine Strike, Improved Critical, Radiant Soul or Hex Warrior.
+ * The generator writes the code; the conditions and effects are what the feature says.
+ */
+export const AttackEffectSchema = z
+  .object({
+    attacks: z.enum(ATTACK_KINDS),
+    /** Only these weapons, by the sheet's name of the (base) weapon, e.g. "longsword". */
+    weapons: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** Only attacks whose name contains one of these words, e.g. "Sacred Weapon": the player switches the effect on by naming the attack. */
+    nameContains: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** Only spells of this class's spell list (as the sheet records them for the attack). */
+    classSpellsOnly: z.boolean().optional(),
+    /** Only spells of these schools. */
+    schools: z.array(z.enum(['Abjur', 'Conj', 'Div', 'Ench', 'Evoc', 'Illus', 'Necro', 'Trans'])).min(1).optional(),
+    /** Only attacks that deal one of these damage types. */
+    damageTypes: z.array(z.enum(['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'])).min(1).optional(),
+    /** Only magic weapons. */
+    magicWeaponsOnly: z.boolean().optional(),
+    /** Not for two-handed weapons. */
+    notTwoHanded: z.boolean().optional(),
+    /** Only off-hand attacks, or none. */
+    offHand: z.enum(['only', 'not']).optional(),
+    /** Not for attacks that use a saving throw instead of an attack roll. */
+    notSaveAttacks: z.boolean().optional(),
+
+    /** A note in the attack's description, e.g. "Once per turn +1d8 radiant damage"; one per class level if it grows. */
+    note: PerLevelText.optional(),
+    /** Added to attack rolls. */
+    toHit: AttackAmount.optional(),
+    /** Added to damage rolls. */
+    damage: AttackAmount.optional(),
+    /** Critical hits from this roll on, e.g. 19 for "19-20". */
+    critRange: z.number().int().min(15).max(19).optional(),
+    /** The damage die becomes this, e.g. "1d10"; one per class level if it grows. */
+    damageDie: PerLevelText.optional(),
+    /** The damage type becomes this. */
+    damageType: z.string().trim().min(1).optional(),
+    /** The range becomes this, e.g. "Melee (15 ft reach)". */
+    range: z.string().trim().min(1).optional(),
+    /** The attack uses this ability, or only when that ability's modifier is higher than the one it uses. */
+    ability: z.object({ use: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']), onlyIfHigher: z.boolean() }).optional(),
+    /** The attack counts as magical (for overcoming resistance and immunity). */
+    countsAsMagical: z.boolean().optional(),
+    /** The ability modifier is added to the damage, also for off-hand attacks. */
+    abilityModToDamage: z.boolean().optional(),
+    /** A creature that succeeds on its save still takes half damage (for spells and cantrips). */
+    saveHalfDamage: z.boolean().optional(),
+    /** What the sheet shows in its list of things that change attacks; written from the effect when left out. */
+    explanation: z.string().trim().min(1).optional(),
+  })
+  .superRefine((a, ctx) => {
+    const effects = ['note', 'toHit', 'damage', 'critRange', 'damageDie', 'damageType', 'range', 'ability', 'countsAsMagical', 'abilityModToDamage', 'saveHalfDamage'] as const;
+    if (!effects.some((k) => a[k] !== undefined && a[k] !== false)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'an attack effect changes something' });
+    const onlyFor = (keys: (keyof typeof a)[], kinds: Set<string>, what: string) => {
+      for (const k of keys) if (a[k] !== undefined && a[k] !== false && !kinds.has(a.attacks)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [k], message: `${k} only applies to ${what}, and these are ${a.attacks}` });
+    };
+    onlyFor(['classSpellsOnly', 'schools', 'saveHalfDamage'], SPELL_KINDS, 'spells');
+    onlyFor(['weapons', 'magicWeaponsOnly', 'notTwoHanded', 'countsAsMagical', 'critRange'], WEAPON_KINDS, 'weapons');
+  });
+export type AttackEffect = z.infer<typeof AttackEffectSchema>;
+
 /** The everyday mechanics a feature, pact or invocation puts on the sheet. */
 export const MechanicsSchema = z
   .object({
@@ -195,6 +277,8 @@ export const MechanicsSchema = z
       .refine((a) => a.increase || a.setTo || a.maximum || a.text, 'set an increase, a fixed value, a maximum or a text')
       .refine((a) => !a.increaseUpTo || a.increase, 'increaseUpTo needs an increase')
       .optional(),
+    /** Changes to attacks in the attack section, such as extra damage, a note or a wider critical range. */
+    attackEffects: z.array(AttackEffectSchema).min(1).optional(),
     /** More picks from a class feature's list of options, e.g. one more eldritch invocation (MPMB bonusClassExtrachoices). */
     extraClassChoices: z
       .array(z.object({
@@ -338,11 +422,6 @@ export const SpellListSchema = z
   })
   .refine((l) => l.classes || l.spells || l.extraSpells, 'a spell list names class lists or spells');
 
-/** A text that is the same at every class level, or one text per class level (20 entries). */
-const PerLevelText = z.union([z.string().trim().min(1), z.array(z.string()).length(20)]);
-
-/** A number that is the same at every class level, or one number per class level (20 entries, 0 before the feature counts). */
-const PerLevel = (max: number) => z.union([z.number().int().min(0).max(max), z.array(z.number().int().min(0).max(max)).length(20)]);
 
 /**
  * Spells the player picks from a list, e.g. "one wizard spell of any school" or "a druid cantrip".
