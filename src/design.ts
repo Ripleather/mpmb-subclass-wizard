@@ -195,10 +195,29 @@ export const MechanicsSchema = z
       .refine((a) => a.increase || a.setTo || a.maximum || a.text, 'set an increase, a fixed value, a maximum or a text')
       .refine((a) => !a.increaseUpTo || a.increase, 'increaseUpTo needs an increase')
       .optional(),
+    /** More picks from a class feature's list of options, e.g. one more eldritch invocation (MPMB bonusClassExtrachoices). */
+    extraClassChoices: z
+      .array(z.object({
+        className: z.enum(['artificer', 'barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard']),
+        /** The sheet's key of the official subclass the feature belongs to, if any, e.g. "fighter-battle master". */
+        subclass: z.string().trim().min(1).optional(),
+        /** The sheet's key of the feature, e.g. "eldritch invocations" or "subclassfeature3". */
+        feature: z.string().trim().min(1),
+        count: z.number().int().min(1).max(10),
+      }))
+      .min(1)
+      .optional(),
     /** Entries for the Notes section of a notes page (or of the 3rd page), e.g. a table the feature uses. */
     notes: z.array(z.object({ name: z.string().trim().min(1), lines: z.array(z.string()).min(1), onThirdPage: z.boolean().optional() })).optional(),
   })
   .optional();
+
+/** Attribute names of an MPMB class feature: a choice with one of these names (lowercase) would overwrite the attribute. */
+const FEATURE_ATTRIBUTES = new Set([
+  'name', 'source', 'minlevel', 'description', 'additional', 'choices', 'extrachoices', 'extraname', 'extratimes', 'autoselectextrachoices',
+  'usages', 'recovery', 'action', 'eval', 'removeeval', 'changeeval', 'calcchanges', 'spellcastingbonus', 'weaponoptions', 'armoroptions',
+  'creatureoptions', 'creaturesadd', 'toNotesPage'.toLowerCase(), 'savetxt', 'skills', 'limfeaname', 'altresource', 'prereqeval', 'submenu',
+]);
 
 /** The parameters MPMB passes to each kind of custom code (its calcChanges hooks). */
 export const CODE_HOOKS = {
@@ -212,7 +231,20 @@ export const CODE_HOOKS = {
   spellCalc: ['type', 'spellcasters', 'ability', 'spell'],
   /** Changes a wild shape on the Wild Shape page whenever it is (re)calculated, e.g. an extra AC option. */
   wildshapeCallback: ['prefix', 'fieldNo', 'oWildshape', 'sCrea'],
+  /** Changes which spells a spell list includes or excludes, e.g. adding a school to the class's list. */
+  spellList: ['spList', 'spName', 'spType'],
+  /** Changes a companion page when a creature is put on it or taken off (bAdd false: undo the change). */
+  creatureCallback: ['prefix', 'oCrea', 'bAdd'],
+  /** Changes a companion page when it gets special companion rules or loses them (bAdd false: undo the change). */
+  companionCallback: ['prefix', 'oCrea', 'bAdd', 'sCompType'],
 } as const;
+
+/**
+ * General code that runs when the feature is gained (eval), lost (removeeval) or the level changes (changeeval), with
+ * lvl = [old level, new level] and chc = [old choice, new choice, kind of change]. For what nothing else covers.
+ */
+export const GENERAL_CODE = { eval: ['lvl', 'chc'], removeeval: ['lvl', 'chc'], changeeval: ['lvl', 'chc'] } as const;
+export type GeneralCodeName = keyof typeof GENERAL_CODE;
 export type CodeHookName = keyof typeof CODE_HOOKS;
 
 const CodeHookSchema = z.object({
@@ -224,13 +256,18 @@ const CodeHookSchema = z.object({
 
 /** Custom code for what no ready-made attribute covers. Each hook's code must at least be valid JavaScript. */
 export const CustomCodeSchema = z
-  .object({ atkAdd: CodeHookSchema.optional(), atkCalc: CodeHookSchema.optional(), spellAdd: CodeHookSchema.optional(), spellCalc: CodeHookSchema.optional(), wildshapeCallback: CodeHookSchema.optional() })
+  .object({
+    atkAdd: CodeHookSchema.optional(), atkCalc: CodeHookSchema.optional(), spellAdd: CodeHookSchema.optional(), spellCalc: CodeHookSchema.optional(),
+    wildshapeCallback: CodeHookSchema.optional(), spellList: CodeHookSchema.optional(), creatureCallback: CodeHookSchema.optional(), companionCallback: CodeHookSchema.optional(),
+    eval: CodeHookSchema.optional(), removeeval: CodeHookSchema.optional(), changeeval: CodeHookSchema.optional(),
+  })
   .superRefine((c, ctx) => {
-    for (const hook of Object.keys(CODE_HOOKS) as CodeHookName[]) {
+    const all: Record<string, readonly string[]> = { ...CODE_HOOKS, ...GENERAL_CODE };
+    for (const hook of Object.keys(all) as (CodeHookName | GeneralCodeName)[]) {
       const h = c[hook];
       if (!h) continue;
       try {
-        new Function(...CODE_HOOKS[hook], h.code);
+        new Function(...all[hook], h.code);
       } catch (e) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [hook, 'code'], message: `${hook} code is not valid JavaScript: ${(e as Error).message}` });
       }
@@ -601,6 +638,21 @@ export const FeatureSchema = z.object({
   /** Options the player chooses one of, with the "Choose Feature" button. */
   choices: z.array(FeatureChoiceSchema).min(2).optional(),
   /**
+   * Options the player chooses several of, like maneuvers: the sheet lists the chosen ones on the 3rd page.
+   * A level makes an option available from that class level on; options can also be given automatically from a level.
+   */
+  extraChoices: z
+    .object({
+      /** What one option is called, e.g. "Maneuver". */
+      name: z.string().trim().min(1),
+      /** How many the player may choose: the same at every level, or one number per class level (20 entries). */
+      count: z.union([z.number().int().min(0).max(30), z.array(z.number().int().min(0).max(30)).length(20)]).optional(),
+      options: z.array(FeatureChoiceSchema.extend({ level: z.number().int().min(1).max(20).optional() })).min(1),
+      /** Options the sheet gives automatically from a class level on; the player cannot choose these in the menu. */
+      automatic: z.array(z.object({ option: z.string().trim().min(1), level: z.number().int().min(1).max(20).optional() })).optional(),
+    })
+    .optional(),
+  /**
    * The header of the Wild Shape page while the character has this feature: how often, how long, which limits.
    * Each the same at every level, or one per class level (20 entries).
    */
@@ -710,9 +762,24 @@ export const SubclassDesignSchema = z
       }
     });
     d.features.forEach((f, i) => {
-      const names = (f.choices ?? []).map((c) => c.name.toLowerCase());
-      names.forEach((n, j) => {
-        if (names.indexOf(n) !== j) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'choices', j, 'name'], message: `choice "${n}" appears twice in ${f.name}` });
+      // Choices and extra choices become attributes of the feature object, under their lowercase name
+      const named = [
+        ...(f.choices ?? []).map((c, j) => ({ n: c.name.toLowerCase(), path: ['features', i, 'choices', j, 'name'] })),
+        ...(f.extraChoices?.options ?? []).map((c, j) => ({ n: c.name.toLowerCase(), path: ['features', i, 'extraChoices', 'options', j, 'name'] })),
+      ];
+      named.forEach(({ n, path }, j) => {
+        if (named.findIndex((x) => x.n === n) !== j) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `option "${n}" appears twice in ${f.name}` });
+        else if (FEATURE_ATTRIBUTES.has(n)) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `"${n}" is a name the sheet uses for a feature attribute; choose another name` });
+      });
+      const x = f.extraChoices;
+      if (!x) return;
+      const optionNames = x.options.map((o) => o.name.toLowerCase());
+      x.options.forEach((o, j) => {
+        if (o.level && o.level < f.level) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'extraChoices', 'options', j, 'level'], message: `${f.name} starts at level ${f.level}, so its options cannot start earlier` });
+      });
+      x.automatic?.forEach((a, j) => {
+        if (!optionNames.includes(a.option.toLowerCase())) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'extraChoices', 'automatic', j, 'option'], message: `"${a.option}" is not an option of ${f.name}` });
+        if (a.level && a.level < f.level) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'extraChoices', 'automatic', j, 'level'], message: `${f.name} starts at level ${f.level}, so its options cannot come earlier` });
       });
     });
     const spellNames = (d.newSpells ?? []).map((s) => s.name.toLowerCase());
@@ -721,7 +788,11 @@ export const SubclassDesignSchema = z
     });
     // Creatures: unique names across the subclass, and internal references that resolve
     const owners: { path: (string | number)[]; creatures?: Creature[] }[] = [
-      ...d.features.flatMap((f, i) => [{ path: ['features', i], creatures: f.creatures }, ...(f.choices ?? []).map((c, j) => ({ path: ['features', i, 'choices', j], creatures: c.creatures }))]),
+      ...d.features.flatMap((f, i) => [
+        { path: ['features', i], creatures: f.creatures },
+        ...(f.choices ?? []).map((c, j) => ({ path: ['features', i, 'choices', j], creatures: c.creatures })),
+        ...(f.extraChoices?.options ?? []).map((c, j) => ({ path: ['features', i, 'extraChoices', 'options', j], creatures: c.creatures })),
+      ]),
       ...(d.pacts ?? []).map((p, i) => ({ path: ['pacts', i], creatures: p.creatures })),
       ...(d.invocations ?? []).map((v, i) => ({ path: ['invocations', i], creatures: v.creatures })),
     ];

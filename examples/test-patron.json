@@ -74,6 +74,10 @@
         "atkAdd": {
           "code": "if (v.WeaponName == \"eldritch blast\") {\n\tfields.Description += (fields.Description ? \"; \" : \"\") + \"Target glows (Test Gift)\";\n}",
           "explanation": "My Eldritch Blast makes its target glow"
+        },
+        "spellList": {
+          "code": "if (spName == \"warlock\" && spType.indexOf(\"bonus\") == -1) spList.extraspells = spList.extraspells.concat([\"bless\"]);",
+          "explanation": "Bless is on my warlock spell list"
         }
       },
       "items": {
@@ -203,6 +207,18 @@
         "spellCalc": {
           "code": "if (type == \"dc\") return 1;",
           "explanation": "I add +1 to the saving throw DCs of my spells"
+        },
+        "changeeval": {
+          "code": "var b = lvl[1] >= 14 ? \"+10\" : lvl[1] >= 6 ? \"+5\" : \"+0\";\nSetProf(\"speed\", b !== \"+0\", { allModes : b }, \"Test Ward: level speed\");",
+          "explanation": "My speed increases by 5 ft from level 6 and by 10 ft from level 14"
+        },
+        "creatureCallback": {
+          "code": "if (!/undead/i.test(oCrea.type)) return;\nvar aFnc = bAdd ? AddString : RemoveString;\naFnc(prefix + \"Comp.Use.Features\", \"\\u25C6 Test Ward: This undead shimmers with my patron's light.\", true);",
+          "explanation": "Undead on my companion pages shimmer with my patron's light"
+        },
+        "companionCallback": {
+          "code": "if (sCompType !== \"pact_of_the_chain\") return;\nvar aFnc = bAdd ? AddString : RemoveString;\naFnc(prefix + \"Comp.Use.Features\", \"\\u25C6 Test Ward: My familiar shares my patron's ward.\", true);",
+          "explanation": "My Pact of the Chain familiar shares my patron's ward"
         }
       },
       "additional": [
@@ -412,7 +428,20 @@
             "note": "Test Step: keen senses."
           }
         ],
-        "carryingCapacity": 2
+        "carryingCapacity": 2,
+        "extraClassChoices": [
+          {
+            "className": "warlock",
+            "feature": "eldritch invocations",
+            "count": 1
+          },
+          {
+            "className": "fighter",
+            "subclass": "fighter-battle master",
+            "feature": "subclassfeature3.1",
+            "count": 1
+          }
+        ]
       },
       "spellChoices": [
         {
@@ -512,6 +541,14 @@
         "spellAdd": {
           "code": "if (spellKey == \"fly\") {\n\tspellObj.description += \"; +10 ft (Test Mastery)\";\n\treturn true;\n}",
           "explanation": "My Fly spell grants 10 ft more flying speed"
+        },
+        "eval": {
+          "code": "AddString(\"Extra.Notes\", \"Test Mastery: my patron watches over me.\", true);",
+          "explanation": "Adds a note on the 3rd page"
+        },
+        "removeeval": {
+          "code": "RemoveString(\"Extra.Notes\", \"Test Mastery: my patron watches over me.\", true);",
+          "explanation": "Removes the note again"
         }
       },
       "items": {

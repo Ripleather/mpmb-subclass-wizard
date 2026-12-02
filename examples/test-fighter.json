@@ -110,11 +110,93 @@
       "level": 7,
       "description": [
         "At 7th level, the test fighter gains this feature",
-        "It exists to prove the sheet shows it at the right level"
+        "It exists to prove the sheet shows it at the right level",
+        "Choose test tricks with the \"Choose Feature\" button; they appear on the 3rd page"
       ],
       "mechanics": {
         "resistances": [
           "Psychic"
+        ]
+      },
+      "extraChoices": {
+        "name": "Test Trick",
+        "count": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "options": [
+          {
+            "name": "Test Feint",
+            "description": [
+              "As a bonus action, I feint at a creature within 5 ft of me"
+            ],
+            "mechanics": {
+              "action": "bonus action"
+            }
+          },
+          {
+            "name": "Test Parry",
+            "description": [
+              "As a reaction when hit by a melee attack, I add 2 to my AC against it"
+            ],
+            "mechanics": {
+              "action": "reaction",
+              "uses": {
+                "count": 1,
+                "recovery": "short rest"
+              }
+            }
+          },
+          {
+            "name": "Test Riposte",
+            "level": 15,
+            "description": [
+              "I learn the secret cant of test duelists"
+            ],
+            "mechanics": {
+              "languages": [
+                "Test Cant"
+              ]
+            }
+          },
+          {
+            "name": "Test Rally",
+            "description": [
+              "I sense creatures within 10 ft of me that try to sneak up on me"
+            ],
+            "mechanics": {
+              "vision": [
+                {
+                  "type": "Test sense",
+                  "range": 10
+                }
+              ]
+            }
+          }
+        ],
+        "automatic": [
+          {
+            "option": "Test Rally",
+            "level": 10
+          }
         ]
       }
     },

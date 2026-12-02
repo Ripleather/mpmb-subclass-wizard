@@ -93,7 +93,11 @@ export interface NameProblem {
 export function unknownSheetNames(design: SubclassDesign, names: SheetNames): NameProblem[] {
   const out: NameProblem[] = [];
   const owners: { path: (string | number)[]; items: NonNullable<SubclassDesign['features'][number]['items']> | undefined }[] = [
-    ...design.features.flatMap((f, i) => [{ path: ['features', i], items: f.items }, ...(f.choices ?? []).map((c, j) => ({ path: ['features', i, 'choices', j], items: c.items }))]),
+    ...design.features.flatMap((f, i) => [
+      { path: ['features', i], items: f.items },
+      ...(f.choices ?? []).map((c, j) => ({ path: ['features', i, 'choices', j], items: c.items })),
+      ...(f.extraChoices?.options ?? []).map((c, j) => ({ path: ['features', i, 'extraChoices', 'options', j], items: c.items })),
+    ]),
     ...(design.pacts ?? []).map((p, i) => ({ path: ['pacts', i], items: p.items })),
     ...(design.invocations ?? []).map((v, i) => ({ path: ['invocations', i], items: v.items })),
   ];
