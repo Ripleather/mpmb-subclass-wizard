@@ -24,7 +24,7 @@ export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics): Record<
     out[`${m.action}`] = fieldWith(prefix, owner);
   }
   if (m.uses) {
-    const row = Object.entries(fields).find(([k, v]) => /^Limited Feature \d+$/.test(k) && v === owner)?.[0].split(' ').pop();
+    const row = Object.entries(fields).find(([k, v]) => /^Limited Feature \d+$/.test(k) && (v === owner || String(v).startsWith(`${owner} (`)))?.[0].split(' ').pop();
     out['uses'] = !!row && fields[`Limited Feature Recovery ${row}`] === m.uses.recovery;
   }
   for (const a of m.armor ?? []) out[`armor ${a}`] = fromOwner(p.armour?.[a === 'shields' ? 'shields' : a]);
@@ -52,3 +52,78 @@ export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics): Record<
 
 /** The same keys, all set to one value: what the sheet should show when the owner is (not) active. */
 export const all = (r: Record<string, boolean>, v: boolean) => Object.fromEntries(Object.keys(r).map((k) => [k, v]));
+
+type SpellList = NonNullable<SubclassDesign['features'][number]['spellChoices']>[number]['from'];
+type SpellChoice = NonNullable<SubclassDesign['features'][number]['spellChoices']>[number];
+
+/**
+ * The spells the sheet offers for a spell list object, checked against what the design asked for:
+ * every spell on it meets the class lists, schools, levels and ritual setting, taken-out spells are gone,
+ * added spells are there. Returns the problems found (none means the list is right) and the list itself.
+ */
+export function spellListProblems(sim: any, listObj: unknown, from: SpellList): { problems: string[]; spells: string[] } {
+  const spells: string[] = JSON.parse(sim.evaluate(`JSON.stringify(CreateSpellList(${JSON.stringify(listObj)}))`));
+  const problems: string[] = [];
+  if (!spells.length) problems.push('the list is empty');
+  const low = (xs?: string[]) => (xs ?? []).map((x) => x.toLowerCase());
+  for (const k of [...low(from.spells), ...low(from.extraSpells), ...low(from.notSpells)]) if (!sim.SpellsList[k]) problems.push(`${k} is not a spell the sheet knows`);
+  const extra = low(from.extraSpells);
+  const only = low(from.spells);
+  for (const key of spells) {
+    const sp = sim.SpellsList[key];
+    if (!sp) { problems.push(`${key} is not a spell`); continue; }
+    if (from.levels && (sp.level < from.levels[0] || sp.level > from.levels[1])) problems.push(`${key} has level ${sp.level}`);
+    // As the sheet documents it: ritual and school only narrow spells of level 1 and up, unless the list holds cantrips only
+    const cantripOnlyList = !!from.levels && from.levels[1] === 0;
+    if (from.ritual !== undefined && sp.level > 0 && !!sp.ritual !== from.ritual) problems.push(`${key} ritual is ${!!sp.ritual}`);
+    if (extra.includes(key)) continue;
+    if (only.length && !only.includes(key)) problems.push(`${key} is not one of the chosen spells`);
+    if (from.classes && !from.classes.includes('any') && !from.classes.some((c) => (sp.classes ?? []).includes(c))) problems.push(`${key} is on no chosen class list`);
+    if (from.schools && (sp.level > 0 || cantripOnlyList) && !from.schools.includes(sp.school)) problems.push(`${key} is ${sp.school}`);
+  }
+  for (const k of low(from.notSpells)) if (spells.includes(k)) problems.push(`${k} was taken out but is still there`);
+  for (const k of extra) {
+    const lvl = sim.SpellsList[k]?.level;
+    if (!from.levels || (lvl >= from.levels[0] && lvl <= from.levels[1])) if (!spells.includes(k)) problems.push(`${k} was added but is missing`);
+  }
+  return { problems, spells };
+}
+
+/** For each spell choice: the sheet's "Bonus Spells" entry with that name, or undefined when it is not there. */
+export function spellChoiceEntries(sim: any, classKey: string, choices: SpellChoice[]): Record<string, any> {
+  const bonus = Object.values(sim.bonusSpells(classKey)).flat() as any[];
+  return Object.fromEntries(choices.map((c) => [c.name, bonus.find((b) => b.name === c.name)]));
+}
+
+/** The multiclass spellcaster table (PHB 2014, p. 165): spell slots of levels 1-9 per caster level 0-20. */
+export const MULTICLASS_SLOTS: number[][] = [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
+  [4, 3, 2, 0, 0, 0, 0, 0, 0], [4, 3, 3, 0, 0, 0, 0, 0, 0], [4, 3, 3, 1, 0, 0, 0, 0, 0], [4, 3, 3, 2, 0, 0, 0, 0, 0],
+  [4, 3, 3, 3, 1, 0, 0, 0, 0], [4, 3, 3, 3, 2, 0, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0],
+  [4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0],
+  [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+/** The warlock's Pact Magic (PHB 2014, p. 106): [number of slots, slot level] per warlock level 0-20. */
+const PACT_MAGIC: [number, number][] = [
+  [0, 0], [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5],
+  [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5],
+];
+
+type Slots = NonNullable<SubclassDesign['spellcasting']>['slots'];
+
+/** The spell slots of levels 1-9 a single-class character of this class level has, worked out from the rules, apart from the sheet. */
+export function expectedSlots(slots: Slots, classLevel: number): number[] {
+  if (slots.kind === 'own') return slots.table[classLevel];
+  const casterLevel = Math.ceil(classLevel / slots.factor);
+  if (slots.kind === 'standard') return MULTICLASS_SLOTS[casterLevel];
+  const [count, level] = PACT_MAGIC[casterLevel];
+  return Array.from({ length: 9 }, (_, i) => (i + 1 === level ? count : 0));
+}
+
+/** The spell slots of levels 1-9 the simulated sheet shows. */
+export function slotsOnSheet(sim: any): number[] {
+  const f = sim.fieldValues();
+  return Array.from({ length: 9 }, (_, i) => Number(f[`SpellSlots.CheckboxesSet.lvl${i + 1}`] ?? 0));
+}

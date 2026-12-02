@@ -37,7 +37,22 @@
         "skills": [
           "Insight"
         ]
-      }
+      },
+      "spellChoices": [
+        {
+          "name": "Test Cantrip",
+          "from": {
+            "classes": [
+              "druid"
+            ],
+            "levels": [
+              0,
+              0
+            ],
+            "attackOnly": false
+          }
+        }
+      ]
     },
     {
       "name": "Cleric Test Feature 2",

@@ -56,5 +56,74 @@
         "It exists to prove the sheet shows it at the right level"
       ]
     }
-  ]
+  ],
+  "spellcasting": {
+    "ability": "Int",
+    "slots": {
+      "kind": "pact",
+      "factor": 2
+    },
+    "known": {
+      "cantrips": [
+        0,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "spells": [
+        0,
+        0,
+        2,
+        2,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        7,
+        7,
+        7,
+        7,
+        8,
+        8
+      ]
+    },
+    "list": {
+      "classes": [
+        "druid",
+        "cleric"
+      ],
+      "levels": [
+        0,
+        5
+      ],
+      "notSpells": [
+        "Cure Wounds"
+      ],
+      "extraSpells": [
+        "Shield"
+      ]
+    }
+  }
 }
