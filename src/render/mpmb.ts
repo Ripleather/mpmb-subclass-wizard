@@ -249,6 +249,7 @@ function creatureTextLines(attr: string, entries: CreatureText[] | undefined, ex
         ...(e.minlevel && e.minlevel > 1 ? [`minlevel : ${e.minlevel}`] : []),
         `description : ${str(e.description)}`,
         ...(e.modifiers?.length ? [`addMod : [${e.modifiers.map(creatureAddMod).join(', ')}]`] : []),
+        ...(e.wildShapeText !== undefined ? [`wildshapeShow : ${e.wildShapeText === false ? 'false' : str(e.wildShapeText)}`] : []),
       ];
       return `${indent}\t{ ${parts.join(', ')} }`;
     }),
@@ -403,6 +404,8 @@ function creatureLines(c: Creature, src: string, className: string, ruleKey: (r:
     ...creatureTextLines('notes', c.notes, [], i2),
     ...(c.modifiers?.length ? [`${i2}addMod : [${c.modifiers.map(creatureAddMod).join(', ')}],`] : []),
     ...(c.header ? [`${i2}header : ${str(c.header)},`] : []),
+    ...(c.wildShape ? [`${i2}forceWildshapeOption : ${c.wildShape.submenu ? str(c.wildShape.submenu) : 'true'},`] : []),
+    ...(c.wildShapeText ? [`${i2}wildshapeString : ${str(c.wildShapeText)},`] : []),
     ...hpLines,
     ...creatureChangeeval(c, i2),
     `${indent}}`,
@@ -580,6 +583,44 @@ function newSpellLines(s: NewSpell, src: string): string[] {
 
 const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
+/**
+ * A druid already has a Wild Shape feature that sets the Wild Shape page, and when two features do, the sheet does not
+ * reliably pick the subclass's one. So a druid subclass replaces the class's Wild Shape feature, as the official
+ * Circle of the Moon does: a copy of it, made in the sheet, with the subclass's uses, duration and limitations from
+ * each feature's level on (the class's own before that), and the note after its name kept in line with them.
+ */
+function druidWildShapeLines(design: SubclassDesign): string {
+  if (design.className !== 'druid') return '';
+  const parts = design.features.filter((f) => f.wildShapePage).sort((a, b) => a.level - b.level);
+  if (!parts.length) return '';
+  const val = (v: string | string[]) => (Array.isArray(v) ? `[${v.map(str).join(', ')}]` : str(v));
+  const ours = parts.map((f) => `[${f.level}, { ${(['uses', 'duration', 'limitations'] as const).filter((k) => f.wildShapePage![k] !== undefined).map((k) => `${k} : ${val(f.wildShapePage![k]!)}`).join(', ')} }]`);
+  return [
+    `,`,
+    `\t\t"subclassfeature2.wild shape" : (function () {`,
+    `\t\t\t// The class's Wild Shape, with the Wild Shape page header of this subclass (see the design's features)`,
+    `\t\t\tvar src = ClassList.druid.features["subclassfeature2.wild shape"];`,
+    `\t\t\tvar f = {};`,
+    `\t\t\tfor (var k in src) f[k] = src[k];`,
+    `\t\t\tvar base = src.wildshapePageInfo || {};`,
+    `\t\t\tvar ours = [${ours.join(', ')}];`,
+    `\t\t\tvar get = function (v, n) { return isArray(v) ? v[Math.min(n, v.length) - 1] : v; };`,
+    `\t\t\tvar pick = function (key, n) { var v; for (var i = 0; i < ours.length; i++) if (ours[i][0] <= n && ours[i][1][key] !== undefined) v = get(ours[i][1][key], n); return v; };`,
+    `\t\t\tvar info = {};`,
+    `\t\t\t["uses", "duration", "limitations"].forEach(function (key) {`,
+    `\t\t\t\tinfo[key] = levels.map(function (n) { var v = pick(key, n); return v !== undefined ? v : get(base[key], n); });`,
+    `\t\t\t});`,
+    `\t\t\tf.wildshapePageInfo = info;`,
+    `\t\t\tf.additional = levels.map(function (n) {`,
+    `\t\t\t\tif (n < 2) return "";`,
+    `\t\t\t\tif (pick("limitations", n) === undefined && pick("duration", n) === undefined) return get(src.additional, n);`,
+    `\t\t\t\treturn info.limitations[n - 1] + "; " + info.duration[n - 1];`,
+    `\t\t\t});`,
+    `\t\t\treturn f;`,
+    `\t\t})()`,
+  ].join('\n');
+}
+
 /** Renders a subclass design to an MPMB add-on script for sheet v14 (2014 rules). */
 export function renderMpmb(input: SubclassDesign, today = new Date()): string {
   const design = SubclassDesignSchema.parse(input);
@@ -605,6 +646,16 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
         ...mechanicsLines(f.mechanics, '\t\t\t'),
         ...codeLines(f.code, '\t\t\t'),
         ...creaturesLines(f.creatures, src, design, '\t\t\t'),
+        ...(f.wildShapePage && design.className !== 'druid'
+          ? [
+              `\t\t\twildshapePageInfo : {`,
+              (['uses', 'duration', 'limitations'] as const)
+                .filter((k) => f.wildShapePage![k] !== undefined)
+                .map((k) => { const v = f.wildShapePage![k]!; return `\t\t\t\t${k} : ${Array.isArray(v) ? `[${v.map(str).join(', ')}]` : str(v)}`; })
+                .join(',\n'),
+              `\t\t\t},`,
+            ]
+          : []),
         ...(choiceNames.length ? [`\t\t\tchoices : [${choiceNames.map(str).join(', ')}],`] : []),
         ...(f.choices ?? []).flatMap((c) => [
           `\t\t\t${str(c.name.toLowerCase())} : {`,
@@ -657,7 +708,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
       ? [`\tspellcastingExtra : [${design.expandedSpells.map((s) => str(s.toLowerCase())).join(', ')}],`]
       : []),
     `\tfeatures : {`,
-    features,
+    features + druidWildShapeLines(design),
     `\t}`,
     `});`,
     ``,

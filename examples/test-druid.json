@@ -25,6 +25,80 @@
         "skills": [
           "Insight"
         ]
+      },
+      "wildShapePage": {
+        "uses": [
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "2× per short rest",
+          "unlimited"
+        ],
+        "duration": [
+          "0 hour",
+          "1 hour",
+          "1 hour",
+          "2 hours",
+          "2 hours",
+          "3 hours",
+          "3 hours",
+          "4 hours",
+          "4 hours",
+          "5 hours",
+          "5 hours",
+          "6 hours",
+          "6 hours",
+          "7 hours",
+          "7 hours",
+          "8 hours",
+          "8 hours",
+          "9 hours",
+          "9 hours",
+          "10 hours"
+        ],
+        "limitations": [
+          "max CR 1, no fly/swim",
+          "max CR 1, no fly/swim",
+          "max CR 1, no fly/swim",
+          "max CR 1, no fly speed",
+          "max CR 1, no fly speed",
+          "max CR 2, no fly speed",
+          "max CR 2, no fly speed",
+          "CR 2or lower",
+          "CR 3or lower",
+          "CR 3or lower",
+          "CR 3or lower",
+          "CR 4or lower",
+          "CR 4or lower",
+          "CR 4or lower",
+          "CR 5or lower",
+          "CR 5or lower",
+          "CR 5or lower",
+          "CR 6or lower",
+          "CR 6or lower",
+          "CR 6or lower"
+        ]
+      },
+      "code": {
+        "wildshapeCallback": {
+          "code": "oWildshape.acOptions.push({ name: \"Circle of Tests: Test Forms\", ac: \"13+Wis\" });",
+          "explanation": "In wild shape, my AC can be 13 + my Wisdom modifier."
+        }
       }
     },
     {
@@ -53,6 +127,58 @@
       "description": [
         "At 10th level, the test druid gains this feature",
         "It exists to prove the sheet shows it at the right level"
+      ],
+      "creatures": [
+        {
+          "name": "Test Storm Form",
+          "size": "Large",
+          "type": "Elemental",
+          "alignment": "Neutral",
+          "ac": 14,
+          "hp": 90,
+          "hitDice": {
+            "count": 12,
+            "die": 10
+          },
+          "speed": "0 ft, fly 90 ft (hover)",
+          "scores": [
+            14,
+            20,
+            14,
+            6,
+            10,
+            6
+          ],
+          "senses": "Darkvision 60 ft",
+          "damageResistances": "lightning; thunder",
+          "challengeRating": "5",
+          "proficiencyBonus": 3,
+          "attacksPerAction": 2,
+          "attacks": [
+            {
+              "name": "Slam",
+              "ability": "Dex",
+              "damage": {
+                "dice": 2,
+                "die": 8,
+                "type": "bludgeoning"
+              },
+              "range": "Melee (5 ft)",
+              "description": "Two slam attacks as an Attack action"
+            }
+          ],
+          "traits": [
+            {
+              "name": "Air Form",
+              "description": "The form can enter a hostile creature’s space and stop there, and can move through a space as narrow as 1 inch.",
+              "wildShapeText": "Moves through 1-inch spaces"
+            }
+          ],
+          "wildShape": {
+            "submenu": "Elementals"
+          },
+          "addPage": false
+        }
       ]
     },
     {
