@@ -71,9 +71,11 @@ describe('generated warlock subclass', () => {
 });
 
 describe('design validation', () => {
-  it('rejects a warlock feature at a level where warlocks gain no subclass feature', () => {
-    const bad = { ...testPatron, features: [{ name: 'X', level: 3, description: ['y'] }] };
-    expect(() => SubclassDesignSchema.parse(bad)).toThrow(/levels 1, 6, 10, 14/);
+  it('accepts a feature at any level the subclass has, and rejects levels outside 1 to 20', () => {
+    expect(SubclassDesignSchema.safeParse({ ...testPatron, features: [{ name: 'X', level: 3, description: ['y'] }] }).success).toBe(true);
+    for (const level of [0, 21, 2.5]) {
+      expect(() => SubclassDesignSchema.parse({ ...testPatron, features: [{ name: 'X', level, description: ['y'] }] }), `level ${level}`).toThrow(/from level 1 up to 20/);
+    }
   });
 
   it('rejects an expanded spell list of the wrong size', () => {

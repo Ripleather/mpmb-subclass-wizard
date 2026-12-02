@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CLASS_FRAMES } from './classes.js';
+import { CLASS_FRAMES, CLASS_KEYS, featureLevelAllowed } from './classes.js';
 
 const ABILITY = z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']);
 export const SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival'] as const;
@@ -185,7 +185,7 @@ export const SubclassDesignSchema = z
   .object({
     schemaVersion: z.literal(1),
     edition: z.literal('2014'),
-    className: z.enum(['warlock']),
+    className: z.enum(CLASS_KEYS),
     name: z.string().trim().min(1),
     /** Step 1 of the wizard: concept and theme, in the builder's own language. Never put on the sheet. */
     concept: z.string().trim().optional(),
@@ -204,15 +204,21 @@ export const SubclassDesignSchema = z
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];
     d.features.forEach((f, i) => {
-      if (!frame.subclassFeatureLevels.includes(f.level)) {
+      if (!featureLevelAllowed(d.className, f.level)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['features', i, 'level'],
-          message: `${frame.name} subclass features come at levels ${frame.subclassFeatureLevels.join(', ')}`,
+          message: `${frame.name} subclass features come from level ${frame.subclassFeatureLevels[0]} up to 20`,
         });
       }
     });
-    if (d.expandedSpells && frame.expandedSpellCount !== undefined && d.expandedSpells.length !== frame.expandedSpellCount) {
+    // Pact boons and invocations are warlock class options
+    if (d.className !== 'warlock') {
+      for (const key of ['pacts', 'invocations'] as const) {
+        if (d[key]?.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `only a warlock subclass can add ${key === 'pacts' ? 'pact boons' : 'invocations'}` });
+      }
+    }
+    if (d.expandedSpells && 'expandedSpellCount' in frame && d.expandedSpells.length !== frame.expandedSpellCount) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['expandedSpells'],

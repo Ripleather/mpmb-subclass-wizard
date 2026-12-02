@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadOfficialScripts, OFFICIAL_SOURCES, officialSubclasses } from '../src/wizard/official.js';
+import { CLASS_FRAMES, CLASS_KEYS } from '../src/classes.js';
 // @ts-expect-error plain JS module
 import { WOTC_FOR_SHEET } from '../scripts/fetch-mpmb.mjs';
 
@@ -53,6 +54,16 @@ describe('official subclasses for step 2', () => {
     const features = all.flatMap((s) => s.features);
     expect(features.filter((f) => !f.text && !f.perLevel)).toEqual([]);
     expect(features.filter((f) => f.perLevel).length).toBeLessThan(20);
+  });
+
+  it('puts subclass features at the levels most official subclasses of each class use', () => {
+    for (const cls of CLASS_KEYS) {
+      const subs = officialSubclasses(scripts, cls);
+      const count = new Map<number, number>();
+      for (const s of subs) for (const l of new Set(s.features.map((f) => f.level))) count.set(l, (count.get(l) ?? 0) + 1);
+      const usual = [...count].filter(([, n]) => n * 2 >= subs.length).map(([l]) => l).sort((a, b) => a - b);
+      expect(usual, cls).toEqual(CLASS_FRAMES[cls].subclassFeatureLevels);
+    }
   });
 
   it('sorts by name, ignoring "the"', () => {

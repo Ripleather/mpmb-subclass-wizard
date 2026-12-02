@@ -214,6 +214,33 @@ describe('the wizard', () => {
     expect(await screen.findByText(/download was cancelled/)).toBeTruthy();
   });
 
+  it('builds a subclass for another class, with its own levels and a feature at another level', async () => {
+    const { download } = setup();
+    click(/Start a new subclass/);
+    fireEvent.change(screen.getByLabelText('Class'), { target: { value: 'artificer' } });
+    expect(screen.getByText(/The Artificer is an add-on class/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Class'), { target: { value: 'cleric' } });
+    expect(screen.queryByText(/add-on class/)).toBeNull();
+    type('Name of the subclass', 'Test Domain');
+    type('Source name', 'Tests');
+    type('Abbreviation', 'TST');
+    step('Level by level');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.getAttribute('aria-label')).filter(Boolean)).toEqual(['Level 1', 'Level 2', 'Level 6', 'Level 8', 'Level 17']);
+    fireEvent.change(screen.getByLabelText('Add a feature at another level'), { target: { value: '5' } });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.getAttribute('aria-label')).filter(Boolean)).toContain('Level 5');
+    type('Feature name', 'Fifth Level Gift');
+    type('Text on the sheet', 'I gain a gift at 5th level');
+    step('Export');
+    click('Download Cleric - Test Domain.js');
+    await screen.findByText(/Downloaded/);
+    expect(screen.getByText('Type "Test Domain Cleric 5" in the class field. The sheet shows Fifth Level Gift.')).toBeTruthy();
+    const back = openScript(download.mock.calls[0][1]);
+    expect(back.ok && back.draft).toMatchObject({ className: 'cleric', features: [{ name: 'Fifth Level Gift', level: 5 }] });
+    const sim = createMpmbSim({ mpmbDir, withWotc: true });
+    expect(sim.importScript(download.mock.calls[0][1])).toEqual({ ok: true, alerts: [], console: [] });
+    for (const level of [4, 5]) expect(sim.applyClass(`Test Domain Cleric ${level}`).classFeatures.includes('Fifth Level Gift'), `level ${level}`).toBe(level === 5);
+  });
+
   it('refuses a file that was not made with the wizard', async () => {
     setup();
     await openFile('AddSubClass("warlock", "x", {});', 'other.js');

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "sorcerer",
+  "name": "Test Bloodline",
+  "concept": "Test subclass for the Sorcerer: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "expandedSpells": [
+    "arms of hadar",
+    "dissonant whispers",
+    "calm emotions",
+    "detect thoughts",
+    "hunger of hadar",
+    "sending",
+    "evard's black tentacles",
+    "summon aberration",
+    "rary's telepathic bond",
+    "telekinesis"
+  ],
+  "features": [
+    {
+      "name": "Sorcerer Test Feature 1",
+      "level": 1,
+      "description": [
+        "At 1th level, the test sorcerer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Sorcerer Test Feature 6",
+      "level": 6,
+      "description": [
+        "At 6th level, the test sorcerer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Sorcerer Test Feature 14",
+      "level": 14,
+      "description": [
+        "At 14th level, the test sorcerer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Sorcerer Test Feature 18",
+      "level": 18,
+      "description": [
+        "At 18th level, the test sorcerer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}

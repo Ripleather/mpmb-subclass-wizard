@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "artificer",
+  "name": "Test Specialist",
+  "concept": "Test subclass for the Artificer: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "expandedSpells": [
+    "shield",
+    "thunderwave",
+    "scorching ray",
+    "shatter",
+    "fireball",
+    "wind wall",
+    "ice storm",
+    "wall of fire",
+    "cone of cold",
+    "wall of force"
+  ],
+  "features": [
+    {
+      "name": "Artificer Test Feature 3",
+      "level": 3,
+      "description": [
+        "At 3th level, the test artificer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Artificer Test Feature 5",
+      "level": 5,
+      "description": [
+        "At 5th level, the test artificer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Artificer Test Feature 9",
+      "level": 9,
+      "description": [
+        "At 9th level, the test artificer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Artificer Test Feature 15",
+      "level": 15,
+      "description": [
+        "At 15th level, the test artificer gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}

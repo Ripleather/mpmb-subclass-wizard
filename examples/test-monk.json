@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "monk",
+  "name": "Way of the Test",
+  "concept": "Test subclass for the Monk: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "features": [
+    {
+      "name": "Monk Test Feature 3",
+      "level": 3,
+      "description": [
+        "At 3th level, the test monk gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Monk Test Feature 6",
+      "level": 6,
+      "description": [
+        "At 6th level, the test monk gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Monk Test Feature 11",
+      "level": 11,
+      "description": [
+        "At 11th level, the test monk gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Monk Test Feature 17",
+      "level": 17,
+      "description": [
+        "At 17th level, the test monk gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}

@@ -51,7 +51,7 @@ export function problems(draft: Draft): Problem[] {
   if (!d.source.abbreviation.trim()) out.push({ step: 1, code: 'abbreviationMissing' });
   else if (!/^[A-Za-z0-9:]{1,12}$/.test(d.source.abbreviation.trim())) out.push({ step: 1, code: 'abbreviationInvalid' });
   if (!d.features.length) out.push({ step: 3, code: 'noFeatures' });
-  const levels = CLASS_FRAMES[d.className].subclassFeatureLevels;
+  const levels = [...new Set([...CLASS_FRAMES[d.className].subclassFeatureLevels, ...d.features.map((f) => f.level)])].sort((a, b) => a - b);
   for (const level of levels) {
     d.features
       .filter((f) => f.level === level)

@@ -20,6 +20,7 @@ export function SketchStep({ t, draft, onChange }: { t: Texts; draft: Draft; onC
           </select>
         )}
       </Field>
+      {'needsAddOn' in CLASS_FRAMES[draft.className] && <p class="hint">{s.addOnClass(CLASS_FRAMES[draft.className].name)}</p>}
       <Field label={s.name} hint={s.nameHint}>
         {(id, hintId) => (
           <input id={id} aria-describedby={hintId} lang="en" value={draft.name} onInput={(e) => onChange({ ...draft, name: (e.currentTarget as HTMLInputElement).value })} />

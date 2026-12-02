@@ -74,7 +74,7 @@ export function ExportStep({ t, draft, onGoTo, download, inArtifact = false }: {
         <div class="after" role="status">
           <p>{x.downloaded}</p>
           <ol>
-            {x.checklist(draft.name.trim(), cls, first.name.trim()).map((line, i) => (
+            {x.checklist(draft.name.trim(), cls, first.name.trim(), first.level, 'needsAddOn' in CLASS_FRAMES[draft.className]).map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ol>

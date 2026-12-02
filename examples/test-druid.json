@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "className": "druid",
+  "name": "Circle of Tests",
+  "concept": "Test subclass for the Druid: one feature at each subclass level.",
+  "source": {
+    "name": "Subclass Wizard Tests",
+    "abbreviation": "SWT"
+  },
+  "features": [
+    {
+      "name": "Druid Test Feature 2",
+      "level": 2,
+      "description": [
+        "At 2th level, the test druid gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "action": "bonus action",
+        "uses": {
+          "count": "proficiency bonus",
+          "recovery": "long rest"
+        },
+        "skills": [
+          "Insight"
+        ]
+      }
+    },
+    {
+      "name": "Druid Test Extra Feature 3",
+      "level": 3,
+      "description": [
+        "A feature at a level outside the usual subclass levels"
+      ]
+    },
+    {
+      "name": "Druid Test Feature 6",
+      "level": 6,
+      "description": [
+        "At 6th level, the test druid gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ],
+      "mechanics": {
+        "resistances": [
+          "Psychic"
+        ]
+      }
+    },
+    {
+      "name": "Druid Test Feature 10",
+      "level": 10,
+      "description": [
+        "At 10th level, the test druid gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    },
+    {
+      "name": "Druid Test Feature 14",
+      "level": 14,
+      "description": [
+        "At 14th level, the test druid gains this feature",
+        "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ]
+}

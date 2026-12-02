@@ -76,7 +76,10 @@ function extras(f: Feature, t: Texts): string[] {
 
 export function LevelsStep({ t, draft, onChange, official, retry, askClaude = null }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude'] }) {
   const l = t.levels;
-  const levels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
+  const frameLevels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
+  // The class's subclass levels, plus any other level the builder put a feature at
+  const levels = [...new Set([...frameLevels, ...draft.features.map((f) => f.level)])].sort((a, b) => a - b);
+  const otherLevels = Array.from({ length: 21 - frameLevels[0] }, (_, i) => frameLevels[0] + i).filter((n) => !levels.includes(n));
   const reference = draft.reference && official.state === 'ready' ? official.list.find((s) => s.key === draft.reference!.key) : undefined;
   // The reference may come from another class, with features at other levels: each shows at the last level of this class it has reached.
   const referenceAt = (i: number): OfficialFeature[] =>
@@ -181,6 +184,29 @@ export function LevelsStep({ t, draft, onChange, official, retry, askClaude = nu
           );
         })}
       </ol>
+      {otherLevels.length > 0 && (
+        <Field label={l.otherLevel} hint={l.otherLevelHint}>
+          {(id, hintId) => (
+            <select
+              id={id}
+              aria-describedby={hintId}
+              class="short"
+              value=""
+              onChange={(e) => {
+                const n = Number((e.currentTarget as HTMLSelectElement).value);
+                if (n) add(n);
+              }}
+            >
+              <option value="">{l.level} …</option>
+              {otherLevels.map((n) => (
+                <option key={n} value={n}>
+                  {l.level} {n}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       {additions.length > 0 && (
         <section class="additions">
           <h2>{l.additionsTitle}</h2>
