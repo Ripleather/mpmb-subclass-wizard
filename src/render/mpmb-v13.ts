@@ -1,4 +1,4 @@
-import { ABILITY_NAMES, CODE_HOOKS, type CodeHookName, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { ABILITY_NAMES, CODE_HOOKS, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, classFrame } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -221,6 +221,341 @@ function codeLines(c: CustomCode | undefined, indent: string): string[] {
   return [`${indent}calcChanges : {`, body.join(',\n'), `${indent}},`];
 }
 
+const SIZE_NUMBER: Record<Creature['size'], number> = { Gargantuan: 0, Huge: 1, Large: 2, Medium: 3, Small: 4, Tiny: 5 };
+const SAVE_ORDER = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const;
+
+type CreatureMod = NonNullable<Creature['modifiers']>[number];
+
+/** A companion-page modifier as MPMB addMod: the type and field the sheet expects for each target. */
+function creatureAddMod(m: CreatureMod): string {
+  const [type, fld] =
+    m.to === 'AC' ? ['', 'Comp.Use.AC']
+      : m.to === 'initiative' ? ['skill', 'Init']
+        : m.to === 'all skills' ? ['skill', 'all']
+          : m.to === 'all saves' ? ['save', 'all']
+            : m.to === 'passive Perception' ? ['skill', 'pass']
+              : / save$/.test(m.to) ? ['save', m.to.slice(0, 3)]
+                : ['skill', m.to];
+  return `{ type : ${str(type)}, field : ${str(fld)}, mod : ${typeof m.add === 'number' ? m.add : str(m.add)}, text : ${str(m.note)} }`;
+}
+
+type CreatureText = NonNullable<Creature['traits']>[number];
+
+function creatureTextLines(attr: string, entries: CreatureText[] | undefined, extra: string[], indent: string): string[] {
+  const items = [
+    ...(entries ?? []).map((e) => {
+      const parts = [
+        `name : ${str(e.name)}`,
+        ...(e.minlevel && e.minlevel > 1 ? [`minlevel : ${e.minlevel}`] : []),
+        `description : ${str(e.description)}`,
+        ...(e.modifiers?.length ? [`addMod : [${e.modifiers.map(creatureAddMod).join(', ')}]`] : []),
+      ];
+      return `${indent}\t{ ${parts.join(', ')} }`;
+    }),
+    ...extra.map((x) => `${indent}\t${x}`),
+  ];
+  return items.length ? [`${indent}${attr} : [`, items.join(',\n'), `${indent}],`] : [];
+}
+
+/**
+ * The code that applies a creature's level changes. It works out the state at the new class level from the design,
+ * compares it with the state at the old level, and only touches what differs, so it is right in any order of levelling
+ * and leaves the player's own edits alone otherwise. MPMB runs it when the creature is added and at every level change.
+ */
+function creatureChangeeval(c: Creature, indent: string): string[] {
+  const changes = [...(c.levelChanges ?? [])].sort((a, b) => a.level - b.level);
+  const table = <T,>(base: T, pick: (x: (typeof changes)[number]) => T | undefined): [number, T][] => {
+    const rows: [number, T][] = [[0, base]];
+    for (const x of changes) {
+      const v = pick(x);
+      if (v !== undefined) rows.push([x.level, v]);
+    }
+    return rows;
+  };
+  const body: string[] = [];
+  const tbl = (rows: [number, string | number][]) => `[${rows.map(([l, v]) => `[${l}, ${typeof v === 'number' ? v : str(v)}]`).join(', ')}]`;
+  const sizes = table<number>(SIZE_NUMBER[c.size], (x) => (x.size ? SIZE_NUMBER[x.size] : undefined));
+  if (sizes.length > 1) body.push(`var sz = ${tbl(sizes)};`, `if (changed(sz)) PickDropdown(prefix + "Comp.Desc.Size", at(n, sz));`);
+  const speeds = table<string>(c.speed, (x) => x.speed);
+  if (speeds.length > 1) {
+    body.push(
+      `var spd = ${tbl(speeds)};`,
+      `if (changed(spd)) { var s = at(n, spd); if (What("Unit System") === "metric") s = ConvertToMetric(s, 0.5); Value(prefix + "Comp.Use.Speed", s); }`,
+    );
+  }
+  const apa = table<number>(c.attacksPerAction, (x) => x.attacksPerAction);
+  if (apa.length > 1) body.push(`var apa = ${tbl(apa)};`, `if (changed(apa)) Value(prefix + "Comp.Use.Attack.perAction", at(n, apa));`);
+  c.attacks.slice(0, 3).forEach((a, i) => {
+    const row = `prefix + "Comp.Use.Attack.${i + 1}`;
+    if (a.fromLevel) {
+      body.push(`var row${i + 1} = [[0, ""], [${a.fromLevel}, ${str(a.name)}]];`, `if (changed(row${i + 1})) Value(${row}.Weapon Selection", at(n, row${i + 1}));`);
+    }
+    const notes = table<string>('', (x) => x.attackNotes?.find((nt) => nt.attack.toLowerCase() === a.name.toLowerCase())?.note);
+    if (notes.length > 1) {
+      body.push(
+        `var note${i + 1} = ${tbl(notes)};`,
+        `if (changed(note${i + 1}) && What(${row}.Weapon Selection")) {`,
+        `\tvar fld = ${row}.Description";`,
+        `\tvar d = What(fld);`,
+        `\tfor (var k = 1; k < note${i + 1}.length; k++) d = d.replace("; " + note${i + 1}[k][1], "").replace(note${i + 1}[k][1], "");`,
+        `\tValue(fld, d.replace(/^; /, ""));`,
+        `\tif (at(n, note${i + 1})) AddString(fld, at(n, note${i + 1}), "; ");`,
+        `}`,
+      );
+    }
+  });
+  if (!body.length) return [];
+  return [
+    `${indent}changeeval : function (prefix, lvl) {`,
+    `${indent}\tvar o = lvl[0], n = lvl[1];`,
+    `${indent}\tvar at = function (l, t) { var v = t[0][1]; for (var i = 0; i < t.length; i++) if (l >= t[i][0]) v = t[i][1]; return v; };`,
+    `${indent}\tvar changed = function (t) { return o === 0 || at(o, t) !== at(n, t); };`,
+    ...body.map((l) => `${indent}\t${l}`),
+    `${indent}},`,
+  ];
+}
+
+/** A creature as an MPMB CreatureList object (creatureOptions), linked to the class level of the subclass's class. */
+function creatureLines(c: Creature, src: string, className: string, ruleKey: (r: string) => string, indent: string): string[] {
+  const i2 = `${indent}\t`;
+  const cls = str(className);
+  const saves = SAVE_ORDER.map((a) => (c.saves?.[a] !== undefined ? String(c.saves[a]) : '""'));
+  const attacks = c.attacks.map((a) => {
+    const parts = [
+      `name : ${str(a.name)}`,
+      `ability : ${a.ability === 'none' ? 0 : ABILITY_NUMBER[a.ability]}`,
+      `damage : [${a.damage.dice || '""'}, ${a.damage.die || '""'}, ${str(a.damage.type.toLowerCase())}]`,
+      `range : ${str(a.range)}`,
+      `description : ${str(a.description)}`,
+      ...(a.toHit || a.damageBonus ? [`modifiers : [${str(a.toHit ?? '')}, ${str(a.damageBonus ?? '')}]`] : []),
+      // Always explicit: sheet v13 drops the ability modifier from the damage of an attack with modifiers but no abilitytodamage
+      `abilitytodamage : ${a.abilityToDamage}`,
+      ...(a.masterSpellAttack ? [`useSpellMod : ${cls}`] : []),
+      ...(a.saveDC ? ['dc : true'] : []),
+    ];
+    return `${i2}\t{ ${parts.join(', ')} }`;
+  });
+  const hp = c.hpFormula;
+  const hpLines = hp
+    ? [
+        `${i2}calcChanges : {`,
+        `${i2}\thp : function (totalHD, HDobj, prefix) {`,
+        `${i2}\t\tif (!classes.known[${cls}]) return;`,
+        `${i2}\t\tvar lvl = classes.known[${cls}].level;`,
+        `${i2}\t\tvar total = ${hp.base} + ${hp.perClassLevel} * lvl;`,
+        `${i2}\t\tvar expl = " = ${hp.base} as a base\\n + ${hp.perClassLevel} \\xD7 " + lvl + " from its master's ${className} level (" + (${hp.perClassLevel} * lvl) + ")";`,
+        ...(hp.plusAbilityModifier
+          ? [
+              `${i2}\t\tvar mod = Number(What(${str(`${hp.plusAbilityModifier} Mod`)}));`,
+              `${i2}\t\ttotal += mod;`,
+              `${i2}\t\texpl += "\\n + " + mod + " from its master's ${ABILITY_NAMES[hp.plusAbilityModifier]} modifier";`,
+            ]
+          : []),
+        ...(hp.atLeastNormal
+          ? [
+              `${i2}\t\tvar normal = CurrentCompRace[prefix] && CurrentCompRace[prefix].hp ? CurrentCompRace[prefix].hp : 0;`,
+              `${i2}\t\tif (normal > total) { total = normal; expl = " = " + normal + ", its normal hit points, as that is higher"; }`,
+            ]
+          : []),
+        `${i2}\t\tHDobj.alt.push(total);`,
+        `${i2}\t\tHDobj.altStr.push(expl);`,
+        `${i2}\t},`,
+        `${i2}\tsetAltHp : true,`,
+        `${i2}\thpForceRecalc : true`,
+        `${i2}},`,
+      ]
+    : [];
+  return [
+    `${indent}{`,
+    `${i2}name : ${str(c.name)},`,
+    `${i2}source : [[${str(src)}, 0]],`,
+    `${i2}size : ${SIZE_NUMBER[c.size]},`,
+    `${i2}type : ${str(c.type)},`,
+    ...(c.subtype ? [`${i2}subtype : ${str(c.subtype)},`] : []),
+    ...(c.companionRules ? [`${i2}companionApply : ${str(ruleKey(c.companionRules))},`] : []),
+    `${i2}alignment : ${str(c.alignment)},`,
+    `${i2}ac : ${typeof c.ac === 'number' ? c.ac : str(c.ac.replace(/\s+/g, ''))},`,
+    `${i2}hp : ${c.hp},`,
+    `${i2}hd : [${c.hitDice.count}, ${c.hitDice.die}],`,
+    ...(c.hitDiceFollowClassLevel ? [`${i2}hdLinked : [${cls}],`] : []),
+    `${i2}minlevelLinked : [${cls}],`,
+    `${i2}speed : ${str(c.speed)},`,
+    `${i2}scores : [${c.scores.join(', ')}],`,
+    ...(c.saves ? [`${i2}saves : [${saves.join(', ')}],`] : []),
+    ...(c.savesFollowMaster ? [`${i2}savesLinked : true,`] : []),
+    ...(c.skills ? [`${i2}skills : { ${Object.entries(c.skills).map(([k, v]) => `${str(k.toLowerCase())} : ${v}`).join(', ')} },`] : []),
+    ...(c.senses ? [`${i2}senses : ${str(c.senses)},`] : []),
+    ...(c.passivePerception !== undefined ? [`${i2}passivePerception : ${c.passivePerception},`] : []),
+    ...(c.damageVulnerabilities ? [`${i2}damage_vulnerabilities : ${str(c.damageVulnerabilities)},`] : []),
+    ...(c.damageResistances ? [`${i2}damage_resistances : ${str(c.damageResistances)},`] : []),
+    ...(c.damageImmunities ? [`${i2}damage_immunities : ${str(c.damageImmunities)},`] : []),
+    ...(c.conditionImmunities ? [`${i2}condition_immunities : ${str(c.conditionImmunities)},`] : []),
+    ...(c.languages ? [`${i2}languages : ${str(c.languages)},`] : []),
+    `${i2}challengeRating : ${str(c.challengeRating)},`,
+    `${i2}proficiencyBonus : ${c.proficiencyBonus},`,
+    ...(c.proficiencyFollowsMaster ? [`${i2}proficiencyBonusLinked : true,`] : []),
+    `${i2}attacksAction : ${c.attacksPerAction},`,
+    `${i2}attacks : [`,
+    attacks.join(',\n'),
+    `${i2}],`,
+    ...creatureTextLines('features', c.features, [], i2),
+    ...creatureTextLines('actions', c.actions, [], i2),
+    ...creatureTextLines('traits', c.traits, [], i2),
+    ...creatureTextLines('notes', c.notes, [], i2),
+    ...(c.modifiers?.length ? [`${i2}addMod : [${c.modifiers.map(creatureAddMod).join(', ')}],`] : []),
+    ...(c.header ? [`${i2}header : ${str(c.header)},`] : []),
+    ...hpLines,
+    ...creatureChangeeval(c, i2),
+    `${indent}}`,
+  ];
+}
+
+/** The CompanionList key of companion rules: the sheet's own, or this subclass's (unique across the sheet). */
+export function companionRuleKey(design: SubclassDesign, rule: string): string {
+  const builtIn = COMPANION_RULES[rule.toLowerCase() as keyof typeof COMPANION_RULES];
+  if (builtIn) return builtIn;
+  const own = (design.companionTemplates ?? []).find((t) => t.name.toLowerCase() === rule.toLowerCase());
+  return `${design.className}-${design.name}-${own ? own.name : rule}`.toLowerCase();
+}
+
+type Template = NonNullable<SubclassDesign['companionTemplates']>[number];
+
+/**
+ * Companion rules as an MPMB CompanionList object. The eligibility filter, the bonuses to attacks, saves and skills,
+ * the HP rule and the level changes are fixed code patterns; the bonus to proficient saves and skills follows the
+ * sheet's own Ranger's Companion.
+ */
+function companionTemplateLines(t: Template, design: SubclassDesign, src: string): string[] {
+  const cls = str(design.className);
+  const feature = design.features.find((f) => f.name.toLowerCase() === t.feature.toLowerCase())!;
+  const key = companionRuleKey(design, t.name);
+  const e = t.eligible;
+  const checks = [
+    ...(e?.types ? [`(isArray(objCrea.type) ? objCrea.type : [objCrea.type]).some(function (x) { return ${lower(e.types)}.indexOf(String(x).toLowerCase()) !== -1; })`] : []),
+    ...(e?.maxSize ? [`Math.max.apply(Math, isArray(objCrea.size) ? objCrea.size : [objCrea.size]) >= ${SIZE_NUMBER[e.maxSize]}`] : []),
+    ...(e?.maxChallengeRating ? [`iCreaCR <= ${e.maxChallengeRating}`] : []),
+  ];
+  const changes = [...(t.levelChanges ?? [])].sort((a, b) => a.level - b.level);
+  const table = <T,>(base: T, pick: (x: (typeof changes)[number]) => T | undefined): [number, T][] => [[0, base], ...changes.filter((x) => pick(x) !== undefined).map((x) => [x.level, pick(x)!] as [number, T])];
+  const tbl = (rows: [number, string | number | null][]) => `[${rows.map(([l, v]) => `[${l}, ${typeof v === 'number' ? v : v === null ? 'null' : str(v)}]`).join(', ')}]`;
+  const apa = table<number | null>(null, (x) => x.attacksPerAction);
+  const notes = table<string>('', (x) => x.attackNote);
+  const ce: string[] = [];
+  if (t.proficientBonus) {
+    ce.push(
+      `// Add ${t.proficientBonus} to the saving throws and skills it is proficient in, and remove it where it no longer is`,
+      `var sNm = ${str(t.name)}, sExpl = ${str(`${t.name} adds ${t.proficientBonus} to the saving throws and skills the creature is proficient in.`)};`,
+      `var processFld = function (sType, sFld, sModFld) {`,
+      `\tvar bIsProf = sType === "skill" && !typePF ? What(sFld) !== "nothing" : tDoc.getField(sFld).isBoxChecked(0);`,
+      `\tvar bHas = What(sModFld).indexOf(${str(t.proficientBonus)}) !== -1;`,
+      `\tif (bIsProf !== bHas) AddToModFld(sModFld, ${str(t.proficientBonus)}, !bIsProf, sNm, sExpl);`,
+      `};`,
+      `for (var i = 0; i < AbilityScores.abbreviations.length; i++) {`,
+      `\tvar sFld = prefix + "Comp.Use.Ability." + AbilityScores.abbreviations[i] + ".ST.Prof";`,
+      `\tif (tDoc.getField(sFld)) processFld("save", sFld, prefix + "BlueText.Comp.Use.Ability." + AbilityScores.abbreviations[i] + ".ST.Bonus");`,
+      `}`,
+      `for (var i = 0; i < SkillsList.abbreviations.length; i++) {`,
+      `\tvar sFld = prefix + (typePF ? "" : "Text.") + "Comp.Use.Skills." + SkillsList.abbreviations[i] + ".Prof";`,
+      `\tif (tDoc.getField(sFld)) processFld("skill", sFld, prefix + "BlueText.Comp.Use.Skills." + SkillsList.abbreviations[i] + ".Bonus");`,
+      `}`,
+    );
+  }
+  if (apa.length > 1) {
+    ce.push(
+      `var apa = ${tbl(apa)}; // null: the creature's own number`,
+      `var own = CurrentCompRace[prefix] && CurrentCompRace[prefix].attacksAction ? CurrentCompRace[prefix].attacksAction : 1;`,
+      `if (changed(apa)) Value(prefix + "Comp.Use.Attack.perAction", at(n, apa) === null ? own : at(n, apa));`,
+    );
+  }
+  if (notes.length > 1) {
+    ce.push(
+      `var note = ${tbl(notes)};`,
+      `if (changed(note)) for (var r = 1; r <= 3; r++) {`,
+      `\tif (!What(prefix + "Comp.Use.Attack." + r + ".Weapon Selection")) continue;`,
+      `\tvar fld = prefix + "Comp.Use.Attack." + r + ".Description";`,
+      `\tvar d = What(fld);`,
+      `\tfor (var k = 1; k < note.length; k++) d = d.replace("; " + note[k][1], "").replace(note[k][1], "");`,
+      `\tValue(fld, d.replace(/^; /, ""));`,
+      `\tif (at(n, note)) AddString(fld, at(n, note), "; ");`,
+      `}`,
+    );
+  }
+  const ab = t.attackBonus;
+  const hp = t.hp;
+  return [
+    `CompanionList[${str(key)}] = {`,
+    `\tname : ${str(t.name)},`,
+    `\tnameTooltip : ${str(`${design.name}: ${t.name}`)},`,
+    `\tnameOrigin : ${str(`${design.name} ${feature.level}`)},`,
+    `\tnameMenu : ${str(`${t.name} (${design.name} feature)`)},`,
+    `\tsource : [[${str(src)}, 0]],`,
+    ...(checks.length ? [`\tincludeCheck : function (sCrea, objCrea, iCreaCR) {`, `\t\treturn ${checks.join(' &&\n\t\t\t')};`, `\t},`] : []),
+    ...(t.actions?.length ? [`\taction : [${t.actions.map((a) => `[${str(a.type)}, ${str(a.name)}]`).join(', ')}],`] : []),
+    ...creatureTextLines('notes', t.notes, [], '\t'),
+    `\tattributesAdd : {`,
+    ...(t.header ? [`\t\theader : ${str(t.header)},`] : []),
+    `\t\tminlevelLinked : [${cls}]`,
+    `\t},`,
+    ...(ab
+      ? [
+          `\tattributesChange : function (sCrea, objCrea) {`,
+          `\t\tif (!objCrea.attacks) return;`,
+          `\t\tfor (var i = 0; i < objCrea.attacks.length; i++) {`,
+          `\t\t\tvar oAtk = objCrea.attacks[i];`,
+          `\t\t\t// Sheet v13 drops the ability modifier from the damage of an attack with modifiers but no abilitytodamage;`,
+          `\t\t\t// set it to what the attack means (an old-style third modifier, else true)`,
+          `\t\t\tif (oAtk.abilitytodamage === undefined) oAtk.abilitytodamage = oAtk.modifiers && oAtk.modifiers.length > 2 && oAtk.modifiers[2] !== "" ? !!oAtk.modifiers[2] : true;`,
+          `\t\t\tif (!oAtk.modifiers) oAtk.modifiers = ["", ""];`,
+          ...(ab.toHit ? [`\t\t\toAtk.modifiers[0] = oAtk.modifiers[0] ? oAtk.modifiers[0] + "+" + ${str(ab.toHit)} : ${str(ab.toHit)};`] : []),
+          ...(ab.damage ? [`\t\t\toAtk.modifiers[1] = oAtk.modifiers[1] ? oAtk.modifiers[1] + "+" + ${str(ab.damage)} : ${str(ab.damage)};`] : []),
+          `\t\t}`,
+          `\t},`,
+        ]
+      : []),
+    ...(ce.length
+      ? [
+          `\tchangeeval : function (prefix, lvl) {`,
+          `\t\tvar o = lvl[0], n = lvl[1];`,
+          `\t\tvar at = function (l, t) { var v = t[0][1]; for (var i = 0; i < t.length; i++) if (l >= t[i][0]) v = t[i][1]; return v; };`,
+          `\t\tvar changed = function (t) { return o === 0 || at(o, t) !== at(n, t); };`,
+          ...ce.map((l) => `\t\t${l}`),
+          `\t},`,
+        ]
+      : []),
+    ...(hp
+      ? [
+          `\tcalcChanges : {`,
+          `\t\thp : function (totalHD, HDobj, prefix) {`,
+          `\t\t\tif (!classes.known[${cls}]) return;`,
+          `\t\t\tvar lvl = classes.known[${cls}].level;`,
+          `\t\t\tvar extra = ${hp.base} + ${hp.perClassLevel} * lvl;`,
+          `\t\t\tvar normal = CurrentCompRace[prefix] && CurrentCompRace[prefix].hp ? CurrentCompRace[prefix].hp : 0;`,
+          hp.kind === 'at least'
+            ? `\t\t\tHDobj.alt.push(Math.max(normal, extra));\n\t\t\tHDobj.altStr.push(" = the highest of its normal HP (" + normal + ") and ${hp.base} + ${hp.perClassLevel} \\xD7 its master's ${design.className} level (" + extra + ")");`
+            : `\t\t\tHDobj.alt.push(normal + extra);\n\t\t\tHDobj.altStr.push(" = its normal HP (" + normal + ") + ${hp.base} + ${hp.perClassLevel} \\xD7 its master's ${design.className} level (" + extra + ")");`,
+          `\t\t},`,
+          `\t\tsetAltHp : true,`,
+          `\t\thpForceRecalc : true`,
+          `\t},`,
+        ]
+      : []),
+    `};`,
+    ``,
+  ];
+}
+
+/** The attributes that bring creatures: their stat blocks (creatureOptions) and the companion pages to fill (creaturesAdd). */
+function creaturesLines(creatures: Creature[] | undefined, src: string, design: SubclassDesign, indent: string): string[] {
+  if (!creatures?.length) return [];
+  const add = creatures.filter((c) => c.addPage);
+  return [
+    `${indent}creatureOptions : [`,
+    creatures.map((c) => creatureLines(c, src, design.className, (r) => companionRuleKey(design, r), `${indent}\t`).join('\n')).join(',\n'),
+    `${indent}],`,
+    ...(add.length ? [`${indent}creaturesAdd : [${add.map((c) => `[${str(c.name)}${c.removePageWhenLost ? ', true' : ''}]`).join(', ')}],`] : []),
+  ];
+}
+
 type NewSpell = NonNullable<SubclassDesign['newSpells']>[number];
 
 function newSpellLines(s: NewSpell, src: string): string[] {
@@ -271,6 +606,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
         ...codeLines(f.code, '\t\t\t'),
+        ...creaturesLines(f.creatures, src, design, '\t\t\t'),
         ...(choiceNames.length ? [`\t\t\tchoices : [${choiceNames.map(str).join(', ')}],`] : []),
         ...(f.choices ?? []).flatMap((c) => [
           `\t\t\t${str(c.name.toLowerCase())} : {`,
@@ -279,6 +615,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
           ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
           ...mechanicsLines(c.mechanics, '\t\t\t\t'),
           ...codeLines(c.code, '\t\t\t\t'),
+          ...creaturesLines(c.creatures, src, design, '\t\t\t\t'),
           ...descLines(c.description, '\t\t\t\t'),
           `\t\t\t},`,
         ]),
@@ -311,6 +648,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
     `};`,
     ``,
     ...(design.newSpells ?? []).flatMap((s) => newSpellLines(s, src)),
+    ...(design.companionTemplates ?? []).flatMap((t) => companionTemplateLines(t, design, src)),
     `AddSubClass(${str(design.className)}, ${str(design.name.toLowerCase())}, {`,
     `\tregExpSearch : ${subclassSearchPattern(design)},`,
     `\tsubname : ${str(design.name)},`,
@@ -331,6 +669,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
       `\tsource : [[${str(src)}, 0]],`,
       ...mechanicsLines(pact.mechanics, '\t'),
       ...codeLines(pact.code, '\t'),
+      ...creaturesLines(pact.creatures, src, design, '\t'),
       ...descLines(pact.description, '\t'),
       `});`,
       ``,
@@ -348,6 +687,7 @@ export function renderMpmbV13(input: SubclassDesign, today = new Date()): string
         ...spellChangesLines(inv.spellChanges, '\t'),
         ...mechanicsLines(inv.mechanics, '\t'),
         ...codeLines(inv.code, '\t'),
+        ...creaturesLines(inv.creatures, src, design, '\t'),
         ...descLines(inv.description, '\t'),
         `});`,
         ``,

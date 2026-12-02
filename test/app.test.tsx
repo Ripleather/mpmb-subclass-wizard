@@ -123,6 +123,9 @@ describe('the wizard', () => {
     expect(refs[3].textContent).toMatch(/Full of Stars level 14/);
     const choices = testPatron.features.find((f) => f.choices)!.choices!.length;
     expect(screen.getByText(`Also has, kept as it is: ${choices} choices`)).toBeTruthy();
+    // A feature's creatures stay in the design as they are
+    expect(screen.getByText(/Also has, kept as it is: .*1 creature$/)).toBeTruthy();
+    expect(screen.getByText(testPatron.companionTemplates!.map((t) => t.name).join(', '))).toBeTruthy();
     expect(screen.getByText(testPatron.pacts!.map((p) => p.name).join(', '))).toBeTruthy();
     expect(screen.getByText(testPatron.invocations!.map((v) => v.name).join(', '))).toBeTruthy();
     const names = screen.getAllByLabelText('Feature name') as HTMLInputElement[];

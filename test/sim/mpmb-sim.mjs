@@ -36,6 +36,34 @@ const FIELD_DEFAULTS = {
   'Highlighting': 'true',
   'Unit System': 'imperial',
 };
+// The same for the fields of each companion page: which optional sections show (image, equipment), and the
+// proficiency of each skill (a drop-down of "nothing", "proficient" and "expertise" on the Colourful sheets).
+const FIELD_DEFAULT_PATTERNS = [
+  [/(^|\.)Companion\.Layers\.Remember$/, '[false,false]'],
+  [/(^|\.)Text\.Comp\.Use\.Skills\.\w+\.Prof$/, 'nothing'],
+];
+const fieldDefault = (name) => FIELD_DEFAULTS[name] ?? FIELD_DEFAULT_PATTERNS.find(([re]) => re.test(name))?.[1] ?? '';
+
+// The Validate actions of the real PDF's form fields that MPMB relies on. Acrobat runs a field's Validate
+// action whenever its value changes, also when a script sets it; the action can change event.value.
+// The sheet's class field sets "Character Level", and the validation then updates everything that depends
+// on the level, companion pages included (UpdateLevelFeatures("all")).
+// An attack row's "Weapon Selection" field applies the chosen attack (ApplyWeapon reads event.target.name
+// when no field name is passed); on a companion page the sheet fills these rows when it adds a creature.
+const FIELD_VALIDATE = [
+  [/^Character Level$/, 'levelFieldVal();'],
+  [/(^|\.)Attack\.\d+\.Weapon Selection$/, 'ApplyWeapon(event.value);'],
+];
+const validateAction = (name) => FIELD_VALIDATE.find(([re]) => re.test(name))?.[1];
+
+/** The page a field of a spawned template page is on, from the prefix in its name; other fields are on page 0. */
+const spawnedPage = (name) => { const m = /^P(\d+)\./.exec(name); return m ? Number(m[1]) : 0; };
+
+// Fields of the real PDF that are drop-down boxes and that MPMB sets by index (PickDropdown, currentValueIndices):
+// the ability of an attack row.
+const FIELD_TYPES = [
+  [/(^|\.)Attack\.\d+\.Mod$/, 'combobox'],
+];
 
 /**
  * @param {object} options
@@ -46,14 +74,39 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
   const alerts = [];
   const consoleLog = [];
   const fields = new Map();
+  let ctx;
+  const validating = new Set();
   const field = (name) => {
     if (!fields.has(name)) {
-      const store = { value: FIELD_DEFAULTS[name] ?? '', defaultValue: FIELD_DEFAULTS[name] ?? '', type: 'text', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: 0, rect: [0, 0, 0, 0] };
-      fields.set(name, new Proxy(store, {
+      const store = { value: fieldDefault(name), defaultValue: fieldDefault(name), type: FIELD_TYPES.find(([re]) => re.test(name))?.[1] ?? 'text', name, display: 0, readonly: false, userName: '', submitName: '', currentValueIndices: 0, page: spawnedPage(name), rect: [0, 0, 0, 0], checked: {} };
+      // Check boxes: Acrobat keeps a checked state per widget, which checkThisBox sets and isBoxChecked reads
+      store.checkThisBox = (i, b) => { store.checked[i] = b !== false; };
+      store.isBoxChecked = (i) => !!store.checked[i];
+      const proxy = new Proxy(store, {
         get: (t, p) => (p in t ? t[p] : p === Symbol.toPrimitive ? undefined : anyStub()),
         // Acrobat stores line breaks in a text field's value as "\r"; MPMB relies on that when it replaces text
-        set: (t, p, v) => { t[p] = p === 'value' && typeof v === 'string' ? v.replace(/\r\n|\n/g, '\r') : v; return true; },
-      }));
+        set: (t, p, v) => {
+          if (p === 'value' && typeof v === 'string') v = v.replace(/\r\n|\n/g, '\r');
+          const action = p === 'value' ? validateAction(name) : undefined;
+          if (action && !validating.has(name) && String(v) !== String(t.value)) {
+            // Acrobat's Validate event: the action sees the new value in event.value, the old one still in the field
+            validating.add(name);
+            const saved = ctx.event;
+            ctx.event = { name: 'Validate', type: 'Field', target: proxy, value: v, rc: true };
+            try {
+              vm.runInContext(action, ctx);
+              if (ctx.event.rc !== false) t.value = ctx.event.value;
+            } finally {
+              ctx.event = saved;
+              validating.delete(name);
+            }
+            return true;
+          }
+          t[p] = v;
+          return true;
+        },
+      });
+      fields.set(name, proxy);
     }
     return fields.get(name);
   };
@@ -73,15 +126,25 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
       const targets = names === undefined || names === null ? null : [].concat(names).map(String);
       for (const [name, f] of fields) {
         if (targets && !targets.some((t) => name === t || name.startsWith(t + '.'))) continue;
-        f.value = FIELD_DEFAULTS[name] ?? '';
+        f.value = fieldDefault(name);
+        f.currentValueIndices = 0;
+        f.checked = {};
       }
     }, numPages: 10, getTemplate: () => anyStub(),
+    // Acrobat's deletePages(): the fields of a page spawned from a template go with it. Those fields carry
+    // the page number they were spawned at in their name ("P2.AScomp.Comp.Race").
+    deletePages: (start, end = start) => {
+      for (const name of [...fields.keys()]) {
+        const page = /^P(\d+)\./.exec(name);
+        if (page && Number(page[1]) >= start && Number(page[1]) <= end) fields.delete(name);
+      }
+    },
     display: { visible: 0, hidden: 1, noPrint: 2, noView: 3 },
     color: { black: ['G', 0], white: ['G', 1], transparent: ['T'], red: ['RGB', 1, 0, 0], blue: ['RGB', 0, 0, 1], gray: ['G', 0.5], ltGray: ['G', 0.75], dkGray: ['G', 0.25] },
     style: {}, border: { s: 'solid', d: 'dashed', b: 'beveled', i: 'inset', u: 'underline' }, font: {}, highlight: {}, position: {},
     scaleHow: {}, scaleWhen: {}, zoomtype: {}, global: { setPersistent: () => {} }, identity: {},
   };
-  const ctx = vm.createContext(sandbox);
+  ctx = vm.createContext(sandbox);
   vm.runInContext('var tDoc = this;', ctx);
   vm.runInContext(TOSOURCE, ctx);
   for (const f of sourceCache.get(mpmbDir)) vm.runInContext(f.code, ctx, { filename: f.name });
@@ -108,11 +171,14 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
         : 'spellsAfterUserScripts(true); getDynamicFindVariables();');
       return { ok, alerts: takeAlerts(), console: takeConsole() };
     },
-    /** Enters a class string (e.g. "Test Patron Warlock 6") in the class field and applies the class features. */
+    /**
+     * Enters a class string (e.g. "Test Patron Warlock 6") in the class field, as a player does. The sheet applies
+     * the class and sets the character level; that field's validation updates everything level-dependent.
+     */
     applyClass(classText) {
       ctx.__cls = classText;
       let error = null;
-      try { run('ApplyClasses(__cls, true); UpdateLevelFeatures("class");'); } catch (e) { error = String(e); }
+      try { run('ApplyClasses(__cls, true);'); } catch (e) { error = String(e); }
       return {
         error,
         alerts: takeAlerts(),
@@ -191,6 +257,71 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
     /** The character's proficiencies, resistances, senses and the like, as the sheet tracks them (CurrentProfs). */
     profs() {
       return JSON.parse(run('JSON.stringify(CurrentProfs)'));
+    },
+    /**
+     * The companion pages, as a player sees them: for each page its prefix, the creature on it and its fields
+     * (names without the page prefix). Acrobat recalculates the max HP and the attack rows (to hit, damage)
+     * through the fields' Calculate actions; those are run here first.
+     */
+    companions() {
+      const prefixes = String(run('What("Template.extras.AScomp")')).split(',').slice(1).filter(Boolean);
+      return prefixes.map((prefix) => {
+        // A Calculate action sets the field's new value in event.value; Acrobat then puts it in the field
+        const calc = (fld, code) => {
+          const saved = ctx.event;
+          const target = field(prefix + fld);
+          const before = target.value;
+          ctx.event = { name: 'Calculate', type: 'Field', target, value: before, rc: true };
+          try {
+            run(code);
+            // Some actions set the field themselves (calcHP); only a changed event.value replaces that
+            if (ctx.event.rc !== false && ctx.event.value !== before) target.value = ctx.event.value;
+          } finally { ctx.event = saved; }
+        };
+        calc('Comp.Use.HP.Max', 'calcHP(true);');
+        for (let i = 1; i <= 3; i++) calc(`Comp.Use.Attack.${i}.To Hit`, 'CalcAttackDmgHit(event.target.name);');
+        const fieldsOnPage = {};
+        for (const [name, f] of fields) {
+          if (!name.startsWith(prefix) || f.value === '' || f.value === undefined || f.value === null) continue;
+          fieldsOnPage[name.slice(prefix.length)] = f.value;
+        }
+        const crea = JSON.parse(run(`JSON.stringify(CurrentCompRace[${JSON.stringify(prefix)}] || null)`));
+        // The AC field holds a formula ("14+Dex", "11+oProf"); the sheet shows its total, worked out by EvalBonus
+        const ac = run(`EvalBonus(What(${JSON.stringify(prefix + 'Comp.Use.AC')}), ${JSON.stringify(prefix)})`);
+        return { prefix, creature: crea, fields: fieldsOnPage, ac };
+      });
+    },
+    /** Adds an empty companion page, as the Companion Options menu's "Add extra companion page" does; returns its prefix. */
+    addCompanionPage() {
+      run('DoTemplate("AScomp", "Add");');
+      return String(run('What("Template.extras.AScomp")')).split(',').pop();
+    },
+    /**
+     * Builds the Companion Options menu of a companion page, as the sheet does when the player opens it, and
+     * returns its entries as { path, selection }: path is the menu text from top to entry.
+     */
+    companionMenu(prefix) {
+      ctx.__pre = prefix;
+      let error = null;
+      try { run('MakeCompMenu_CompOptions(__pre, "justMenu");'); } catch (e) { error = String(e); }
+      const menu = JSON.parse(run('JSON.stringify(Menus.companion || [])'));
+      const entries = [];
+      const walk = (items, path) => {
+        for (const it of items || []) {
+          if (it.oSubMenu) walk(it.oSubMenu, [...path, String(it.cName).split('\t')[0]]);
+          else if (it.cReturn && it.cReturn !== '-') entries.push({ path: [...path, String(it.cName).split('\t')[0]], selection: String(it.cReturn).split('#'), enabled: it.bEnabled !== false });
+        }
+      };
+      walk(menu, []);
+      return { error, alerts: takeAlerts(), console: takeConsole(), entries };
+    },
+    /** Chooses an entry of a companion page's Companion Options menu, as a player does. */
+    chooseCompanionOption(prefix, selection) {
+      ctx.__pre = prefix;
+      ctx.__sel = selection.map((x) => String(x).toLowerCase()); // the sheet's getMenu() returns menu choices in lower case
+      let error = null;
+      try { run('MakeCompMenu_CompOptions(__pre, __sel);'); } catch (e) { error = String(e); }
+      return { error, alerts: takeAlerts(), console: takeConsole() };
     },
     /** Runs code inside the sheet; for diagnostics. */
     evaluate(code) { return run(code); },

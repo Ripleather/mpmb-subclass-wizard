@@ -32,7 +32,108 @@
         "skills": [
           "Insight"
         ]
-      }
+      },
+      "creatures": [
+        {
+          "name": "Test Drake",
+          "size": "Small",
+          "type": "Dragon",
+          "alignment": "Unaligned",
+          "ac": "14+Prof",
+          "hp": 20,
+          "hitDice": {
+            "count": 3,
+            "die": 10
+          },
+          "hitDiceFollowClassLevel": true,
+          "hpFormula": {
+            "base": 5,
+            "perClassLevel": 5
+          },
+          "speed": "40 ft",
+          "scores": [
+            16,
+            12,
+            15,
+            8,
+            14,
+            8
+          ],
+          "saves": {
+            "Dex": 3,
+            "Wis": 4
+          },
+          "damageImmunities": "the chosen Draconic Essence damage type",
+          "senses": "Darkvision 40 ft",
+          "passivePerception": 12,
+          "languages": "Draconic",
+          "challengeRating": "0",
+          "proficiencyBonus": 2,
+          "proficiencyFollowsMaster": true,
+          "attacksPerAction": 1,
+          "attacks": [
+            {
+              "name": "Bite",
+              "ability": "Str",
+              "damage": {
+                "dice": 1,
+                "die": 6,
+                "type": "piercing"
+              },
+              "range": "Melee (5 ft)",
+              "description": "",
+              "damageBonus": "Prof",
+              "abilityToDamage": false
+            }
+          ],
+          "features": [
+            {
+              "name": "Warden",
+              "description": "The test drake obeys its warden and shares its proficiency bonus."
+            }
+          ],
+          "traits": [
+            {
+              "name": "Draconic Essence",
+              "description": "Chosen when summoned: acid, cold, fire, lightning, or poison damage."
+            },
+            {
+              "name": "Bond of Fang and Scale (Test Stalker 7)",
+              "minlevel": 7,
+              "description": "The test drake is now Medium, can be ridden and flies."
+            },
+            {
+              "name": "Perfected Bond (Test Stalker 15)",
+              "minlevel": 15,
+              "description": "The test drake is now Large."
+            }
+          ],
+          "levelChanges": [
+            {
+              "level": 7,
+              "size": "Medium",
+              "speed": "40 ft, fly 40 ft",
+              "attackNotes": [
+                {
+                  "attack": "Bite",
+                  "note": "+1d6 damage of the chosen Draconic Essence type"
+                }
+              ]
+            },
+            {
+              "level": 15,
+              "size": "Large",
+              "attackNotes": [
+                {
+                  "attack": "Bite",
+                  "note": "+2d6 damage of the chosen Draconic Essence type"
+                }
+              ]
+            }
+          ],
+          "removePageWhenLost": true
+        }
+      ]
     },
     {
       "name": "Ranger Test Feature 7",
@@ -45,7 +146,50 @@
         "resistances": [
           "Psychic"
         ]
-      }
+      },
+      "creatures": [
+        {
+          "name": "Test Hawk",
+          "size": "Small",
+          "type": "Beast",
+          "alignment": "Unaligned",
+          "ac": 13,
+          "hp": 7,
+          "hitDice": {
+            "count": 2,
+            "die": 6
+          },
+          "speed": "10 ft, fly 60 ft",
+          "scores": [
+            5,
+            16,
+            10,
+            2,
+            14,
+            6
+          ],
+          "skills": {
+            "Perception": 4
+          },
+          "senses": "Keen sight",
+          "challengeRating": "1/8",
+          "proficiencyBonus": 2,
+          "attacksPerAction": 1,
+          "attacks": [
+            {
+              "name": "Talons",
+              "ability": "Dex",
+              "damage": {
+                "dice": 1,
+                "die": 4,
+                "type": "slashing"
+              },
+              "range": "Melee (5 ft)"
+            }
+          ],
+          "companionRules": "Test Bond"
+        }
+      ]
     },
     {
       "name": "Ranger Test Feature 11",
@@ -61,6 +205,77 @@
       "description": [
         "At 15th level, the test ranger gains this feature",
         "It exists to prove the sheet shows it at the right level"
+      ]
+    }
+  ],
+  "companionTemplates": [
+    {
+      "name": "Test Bond",
+      "feature": "Ranger Test Feature 3",
+      "eligible": {
+        "types": [
+          "Beast"
+        ],
+        "maxSize": "Medium",
+        "maxChallengeRating": "1/4"
+      },
+      "actions": [
+        {
+          "type": "action",
+          "name": "Test Bond (command)"
+        }
+      ],
+      "notes": [
+        {
+          "name": "A beast no larger than Medium",
+          "description": "of challenge rating 1/4 or lower"
+        },
+        {
+          "name": "The beast adds my Proficiency Bonus",
+          "description": "to its AC, attack rolls, damage rolls, and saves and skills it is proficient with",
+          "modifiers": [
+            {
+              "to": "AC",
+              "add": "oProf",
+              "note": "A test bond beast adds its master's Proficiency Bonus to its AC."
+            }
+          ]
+        },
+        {
+          "name": "Exceptional Training (Test Stalker 7)",
+          "minlevel": 7,
+          "description": "Its attacks count as magical"
+        },
+        {
+          "name": "Bestial Fury (Test Stalker 11)",
+          "minlevel": 11,
+          "description": "It makes two attacks with the Attack action"
+        },
+        {
+          "name": "Share Spells (Test Stalker 15)",
+          "minlevel": 15,
+          "description": "A spell I cast on myself can also affect it"
+        }
+      ],
+      "attackBonus": {
+        "toHit": "oProf",
+        "damage": "oProf"
+      },
+      "proficientBonus": "oProf",
+      "hp": {
+        "kind": "at least",
+        "base": 0,
+        "perClassLevel": 4
+      },
+      "levelChanges": [
+        {
+          "level": 7,
+          "attackNote": "Counts as magical"
+        },
+        {
+          "level": 11,
+          "attacksPerAction": 2
+        }
       ]
     }
   ]

@@ -74,6 +74,7 @@ function extras(f: Feature, t: Texts): string[] {
     ...(f.mechanics && Object.keys(f.mechanics).length ? [e.mechanics] : []),
     ...(f.code && Object.keys(f.code).length ? [e.code] : []),
     ...(f.choices?.length ? [e.choices(f.choices.length)] : []),
+    ...(f.creatures?.length ? [e.creatures(f.creatures.length)] : []),
   ];
 }
 
@@ -105,6 +106,7 @@ export function LevelsStep({ t, draft, onChange, official, retry, askClaude = nu
     { title: l.pacts, items: (draft.pacts ?? []).map((p) => p.name) },
     { title: l.invocations, items: (draft.invocations ?? []).map((v) => v.name) },
     { title: l.newSpells, items: (draft.newSpells ?? []).map((s) => s.name) },
+    { title: l.companionTemplates, items: (draft.companionTemplates ?? []).map((t) => t.name) },
   ].filter((a) => a.items.length);
 
   return (
