@@ -286,6 +286,7 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
         damageType: String(field('Attack.1.Damage Type').value),
         range: String(field('Attack.1.Range').value),
         mod: String(field('Attack.1.Mod').value),
+        modIndex: Number(field('Attack.1.Mod').currentValueIndices),
       };
     },
     /**
