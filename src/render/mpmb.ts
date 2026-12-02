@@ -1,4 +1,4 @@
-import { ABILITY_NAMES, CODE_HOOKS, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
+import { ABILITY_NAMES, CODE_HOOKS, type Items, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, classFrame } from '../classes.js';
 
 /** Marks the block in the exported file that holds the design, so the wizard can reopen it. */
@@ -257,6 +257,61 @@ function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   if (m.notes?.length) {
     line('toNotesPage', `[${m.notes.map((n) => `{ name : ${str(n.name)}, note : ${list(n.lines)}${n.onThirdPage ? ', page3notes : true' : ''} }`).join(', ')}]`);
   }
+  return out;
+}
+
+type ItemsDesign = NonNullable<Items>;
+
+/**
+ * A regular expression that recognizes a name typed in a field: all its words, in any order, ignoring case.
+ * With other names, any of them is recognized (the sheet lists those too and requires the expression to match them).
+ */
+function namePattern(...names: string[]): string {
+  const one = (name: string) => (name.toLowerCase().match(/[a-z0-9']+/g) ?? [name.toLowerCase()]).map((w) => `(?=.*\\b${w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\b)`).join('');
+  return names.length === 1 ? `/^${one(names[0])}.*$/i` : `/^(${names.map(one).join('|')}).*$/i`;
+}
+
+/** The sheet attributes for a feature's own weapons, armor and ammunition, and the items and feats it adds by name. */
+function itemsLines(it: Items | undefined, src: string, className: string, indent: string): string[] {
+  if (!it) return [];
+  const out: string[] = [];
+  const line = (attr: string, value: string) => out.push(`${indent}${attr} : ${value},`);
+  const mod = (x: number | string | undefined) => (x === undefined ? '""' : typeof x === 'number' ? String(x) : str(x));
+  if (it.weapons?.length) {
+    line('weaponOptions', `[${it.weapons.map((w) => `{ ${[
+      `name : ${str(w.name)}`, `source : [[${str(src)}, 0]]`, `regExpSearch : ${namePattern(w.name, ...(w.otherNames ?? []))}`,
+      ...(w.otherNames?.length ? [`nameAlt : [${w.otherNames.map(str).join(', ')}]`] : []),
+      `type : ${str(w.type)}`, `ability : ${w.ability === 'none' ? 0 : ABILITY_NUMBER[w.ability]}`, `abilitytodamage : ${w.abilityToDamage}`,
+      `damage : [${w.damage.dice || '""'}, ${w.damage.die || '""'}, ${str(w.damage.type.toLowerCase())}]`, `range : ${str(w.range)}`, `description : ${str(w.description)}`,
+      ...(w.list ? [`list : ${str(w.list)}`] : []), ...(w.weight !== undefined ? [`weight : ${w.weight}`] : []),
+      ...(w.toHit !== undefined || w.damageBonus !== undefined ? [`modifiers : [${mod(w.toHit)}, ${mod(w.damageBonus)}]`] : []),
+      ...(w.saveDC ? ['dc : true'] : []), ...(w.spellcastingAbility ? ['useSpellcastingAbility : true'] : []), ...(w.classSpellAttack ? [`useSpellMod : ${str(className)}`] : []),
+      ...(w.monkWeapon ? ['monkweapon : true'] : []), ...(w.magic ? ['isMagicWeapon : true'] : []), ...(w.notAWeapon ? ['isNotWeapon : true'] : []),
+      ...(w.alwaysProficient !== undefined ? [`isAlwaysProf : ${w.alwaysProficient}`] : []), ...(w.ammo ? [`ammo : ${str(w.ammo.toLowerCase())}`] : []),
+      ...(w.baseWeapon ? [`baseWeapon : ${str(w.baseWeapon.toLowerCase())}`] : []), ...(w.selectNow ? ['selectNow : true'] : []),
+    ].join(', ')} }`).join(', ')}]`);
+  }
+  if (it.armor?.length) {
+    line('armorOptions', `[${it.armor.map((a) => `{ ${[
+      `name : ${str(a.name)}`, `source : [[${str(src)}, 0]]`, `regExpSearch : ${namePattern(a.name)}`,
+      `ac : ${typeof a.ac === 'number' ? a.ac : str(a.ac)}`, ...(a.type !== 'none' ? [`type : ${str(a.type)}`] : []),
+      ...(a.maxDex !== undefined ? [`dex : ${a.maxDex}`] : []), ...(a.stealthDisadvantage ? ['stealthdis : true'] : []),
+      ...(a.strengthRequired ? [`strReq : ${a.strengthRequired}`] : []), ...(a.weight !== undefined ? [`weight : ${a.weight}`] : []),
+      ...(a.magic ? ['isMagicArmor : true'] : []), ...(a.affectsWildShape ? ['affectsWildShape : true'] : []), ...(a.selectNow ? ['selectNow : true'] : []),
+    ].join(', ')} }`).join(', ')}]`);
+  }
+  if (it.ammo?.length) {
+    line('ammoOptions', `[${it.ammo.map((a) => `{ ${[
+      `name : ${str(a.name)}`, `source : [[${str(src)}, 0]]`, `icon : ${str(a.icon)}`, ...(a.weight !== undefined ? [`weight : ${a.weight}`] : []),
+      ...(a.magic ? ['isMagicAmmo : true'] : []), ...(a.otherNames?.length ? [`alternatives : ${lower(a.otherNames)}`] : []),
+    ].join(', ')} }`).join(', ')}]`);
+  }
+  if (it.addWeapons?.length) line('weaponsAdd', `{ select : [${it.addWeapons.map(str).join(', ')}] }`);
+  if (it.addArmor) line('armorAdd', `{ select : ${str(it.addArmor)} }`);
+  if (it.shield) line('shieldAdd', `[${str(it.shield.name)}, ${it.shield.ac}, ${it.shield.weight}]`);
+  if (it.addAmmo?.length) line('ammoAdd', `[${it.addAmmo.map((a) => `[${str(a.name)}, ${a.amount}]`).join(', ')}]`);
+  if (it.magicItems?.length) line('magicitemsAdd', `[${it.magicItems.map((m) => (m.overflow ? `[${str(m.name)}, true]` : str(m.name))).join(', ')}]`);
+  if (it.feats?.length) line('featsAdd', `[${it.feats.map((f) => (f.choice ? `{ key : ${str(f.name.toLowerCase())}, choice : ${str(f.choice.toLowerCase())} }` : `{ key : ${str(f.name.toLowerCase())} }`)).join(', ')}]`);
   return out;
 }
 
@@ -706,6 +761,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
         ...spellcastingBonusLines(f.name, f.spells, f.spellChoices, '\t\t\t'),
         ...spellChangesLines(f.spellChanges, '\t\t\t'),
         ...mechanicsLines(f.mechanics, '\t\t\t'),
+        ...itemsLines(f.items, src, design.className, '\t\t\t'),
         ...codeLines(f.code, '\t\t\t', { m: f.mechanics, className: design.className, owner: f.name }),
         ...creaturesLines(f.creatures, src, design, '\t\t\t'),
         ...(f.wildShapePage && design.className !== 'druid'
@@ -725,6 +781,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
           ...spellcastingBonusLines(c.name, c.spells, c.spellChoices, '\t\t\t\t'),
           ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
           ...mechanicsLines(c.mechanics, '\t\t\t\t'),
+        ...itemsLines(c.items, src, design.className, '\t\t\t\t'),
           ...codeLines(c.code, '\t\t\t\t', { m: c.mechanics, className: design.className, owner: c.name }),
           ...creaturesLines(c.creatures, src, design, '\t\t\t\t'),
           ...descLines(c.description, '\t\t\t\t'),
@@ -779,6 +836,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
       `\tname : ${str(pact.name)},`,
       `\tsource : [[${str(src)}, 0]],`,
       ...mechanicsLines(pact.mechanics, '\t'),
+        ...itemsLines(pact.items, src, design.className, '\t'),
       ...codeLines(pact.code, '\t', { m: pact.mechanics, className: design.className, owner: pact.name }),
       ...creaturesLines(pact.creatures, src, design, '\t'),
       ...descLines(pact.description, '\t'),
@@ -797,6 +855,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
         ...spellcastingBonusLines(inv.name, inv.spells, inv.spellChoices, '\t'),
         ...spellChangesLines(inv.spellChanges, '\t'),
         ...mechanicsLines(inv.mechanics, '\t'),
+        ...itemsLines(inv.items, src, design.className, '\t'),
         ...codeLines(inv.code, '\t', { m: inv.mechanics, className: design.className, owner: inv.name }),
         ...creaturesLines(inv.creatures, src, design, '\t'),
         ...descLines(inv.description, '\t'),

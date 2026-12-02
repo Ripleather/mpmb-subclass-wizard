@@ -57,6 +57,9 @@ const fieldDefault = (name) => FIELD_DEFAULTS[name] ?? FIELD_DEFAULT_PATTERNS.fi
 const FIELD_VALIDATE = [
   [/^Character Level$/, 'levelFieldVal();'],
   [/(^|\.)Attack\.\d+\.Weapon Selection$/, 'ApplyWeapon(event.value);'],
+  // The armor and shield fields on the 1st page apply what is entered
+  [/^AC Armor Description$/, 'ApplyArmor(event.value);'],
+  [/^AC Shield Bonus Description$/, 'ApplyShield(event.value);'],
   // A Wild Shape page's form drop-downs apply the chosen creature
   [/(^|\.)Wildshape\.Race\.\d$/, 'ApplyWildshape();'],
 ];
@@ -134,7 +137,18 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
     app: {
       platform: 'WIN', viewerVersion: 2024,
       alert: (m) => { alerts.push(typeof m === 'object' && m ? String(m.cMsg) : String(m)); return 4; },
-      setTimeOut: () => ({}), clearTimeOut: () => {}, response: () => null, execDialog: () => 'ok',
+      setTimeOut: () => ({}), clearTimeOut: () => {}, response: () => null,
+      // Acrobat's dialogs: the player accepts what the dialog proposes. The dialog's initialize() loads its
+      // proposed values, commit() reads them back with store(), and the result is the OK button.
+      execDialog: (dialog) => {
+        const values = {};
+        const dlg = { load: (o) => Object.assign(values, o), store: () => ({ ...values }), enable: () => {}, visible: () => {}, setForeColorRed: () => {}, setForeColorBlack: () => {}, focus: () => {}, end: () => {} };
+        if (typeof dialog?.initialize === 'function') dialog.initialize(dlg);
+        if (typeof dialog?.commit === 'function') dialog.commit(dlg);
+        return 'ok';
+      },
+      // Acrobat's progress bar: its text is undefined until begin() and again after end()
+      thermometer: { text: undefined, value: 0, duration: 0, begin() { this.text = ''; }, end() { this.text = undefined; } },
     },
     util: { printf: (...a) => a.join(' '), printd: () => '' },
     event: {},
@@ -167,7 +181,8 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
   vm.runInContext('var tDoc = this;', ctx);
   vm.runInContext(TOSOURCE, ctx);
   for (const f of sourceCache.get(mpmbDir)) vm.runInContext(f.code, ctx, { filename: f.name });
-  vm.runInContext('InitiateLists(); IsNotImport = false;', ctx);
+  // IsNotImport stays as the sheet sets it (true): it is only false while the sheet imports another sheet's data
+  vm.runInContext('InitiateLists();', ctx);
   if (withWotc) {
     ctx.__script = fs.readFileSync(wotcFile, 'utf8');
     if (vm.runInContext('RunUserScript(false, __script)', ctx) !== true) throw new Error(`WotC content did not load: ${alerts.join(' | ')}`);

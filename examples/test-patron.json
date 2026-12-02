@@ -75,6 +75,25 @@
           "code": "if (v.WeaponName == \"eldritch blast\") {\n\tfields.Description += (fields.Description ? \"; \" : \"\") + \"Target glows (Test Gift)\";\n}",
           "explanation": "My Eldritch Blast makes its target glow"
         }
+      },
+      "items": {
+        "weapons": [
+          {
+            "name": "Test Hex Bolt",
+            "type": "Cantrip",
+            "ability": "Cha",
+            "damage": {
+              "dice": 1,
+              "die": 10,
+              "type": "force"
+            },
+            "range": "120 ft",
+            "description": "Test cantrip; +1 beam at 5, 11 and 17",
+            "list": "spell",
+            "abilityToDamage": false,
+            "classSpellAttack": true
+          }
+        ]
       }
     },
     {
@@ -323,7 +342,21 @@
           "header": "Summon",
           "removePageWhenLost": true
         }
-      ]
+      ],
+      "items": {
+        "armor": [
+          {
+            "name": "Test Shadow Mantle",
+            "ac": "13+Cha",
+            "type": "none"
+          }
+        ],
+        "shield": {
+          "name": "Test Ward Shield",
+          "ac": 2,
+          "weight": 6
+        }
+      }
     },
     {
       "name": "Test Step",
@@ -397,7 +430,25 @@
             ]
           }
         }
-      ]
+      ],
+      "items": {
+        "ammo": [
+          {
+            "name": "Test Shards",
+            "icon": "Needles",
+            "weight": 0.1
+          }
+        ],
+        "addAmmo": [
+          {
+            "name": "Test Shards",
+            "amount": 20
+          }
+        ],
+        "addWeapons": [
+          "Dagger"
+        ]
+      }
     },
     {
       "name": "Test Mastery",
@@ -462,6 +513,22 @@
           "code": "if (spellKey == \"fly\") {\n\tspellObj.description += \"; +10 ft (Test Mastery)\";\n\treturn true;\n}",
           "explanation": "My Fly spell grants 10 ft more flying speed"
         }
+      },
+      "items": {
+        "magicItems": [
+          {
+            "name": "Bag of Holding"
+          }
+        ],
+        "feats": [
+          {
+            "name": "Alert"
+          },
+          {
+            "name": "Magic Initiate",
+            "choice": "wizard"
+          }
+        ]
       }
     }
   ],
