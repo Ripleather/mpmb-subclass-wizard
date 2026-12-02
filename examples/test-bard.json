@@ -37,6 +37,16 @@
       "mechanics": {
         "resistances": [
           "Psychic"
+        ],
+        "spellEffects": [
+          {
+            "spells": "all spells",
+            "named": [
+              "healing word"
+            ],
+            "range": "120 ft",
+            "note": "Test: also ends frightened"
+          }
         ]
       }
     },

@@ -549,6 +549,19 @@
             ],
             "onThirdPage": true
           }
+        ],
+        "spellEffects": [
+          {
+            "spells": "all spells",
+            "classSpellsOnly": true,
+            "schools": [
+              "Ench"
+            ],
+            "castingTime": {
+              "from": "1 a",
+              "to": "1 bns"
+            }
+          }
         ]
       },
       "code": {

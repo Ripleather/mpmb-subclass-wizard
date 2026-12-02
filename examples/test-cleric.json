@@ -109,6 +109,17 @@
               "Once per turn +2d8 thunder damage"
             ]
           }
+        ],
+        "spellEffects": [
+          {
+            "spells": "cantrips",
+            "classSpellsOnly": true,
+            "damage": {
+              "add": {
+                "abilityModifier": "Wis"
+              }
+            }
+          }
         ]
       }
     },

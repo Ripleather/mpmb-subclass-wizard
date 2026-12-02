@@ -49,6 +49,20 @@
       "mechanics": {
         "resistances": [
           "Psychic"
+        ],
+        "spellEffects": [
+          {
+            "spells": "all spells",
+            "damage": {
+              "add": {
+                "abilityModifier": "Cha"
+              },
+              "types": [
+                "Fire"
+              ],
+              "oneRollOnly": true
+            }
+          }
         ]
       }
     },

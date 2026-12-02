@@ -205,6 +205,62 @@ export const AttackEffectSchema = z
   });
 export type AttackEffect = z.infer<typeof AttackEffectSchema>;
 
+/** An amount added to a spell's damage or healing: a fixed number, dice such as "1d8", or an ability modifier (only when positive). */
+const SpellAmount = z.union([
+  z.number().int().min(1).max(20),
+  z.string().trim().regex(/^\d*d\d+$/i, 'dice such as "1d8"'),
+  z.object({ abilityModifier: z.enum(['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']), atLeast: z.number().int().min(1).max(5).optional() }),
+]);
+
+/**
+ * A change to spells as the sheet lists them on the spell sheet, as official subclasses do with their own code
+ * (MPMB calcChanges.spellAdd), e.g. Elemental Affinity, Potent Spellcasting or Supreme Healing. For one named spell
+ * that always changes the same way, spellChanges is the simpler choice.
+ */
+export const SpellEffectSchema = z
+  .object({
+    spells: z.enum(['all spells', 'cantrips', 'spells of 1st level and higher']),
+    /** Only spells this class casts (its own list of spells on the sheet). */
+    classSpellsOnly: z.boolean().optional(),
+    /** Only spells of these schools. */
+    schools: z.array(z.enum(['Abjur', 'Conj', 'Div', 'Ench', 'Evoc', 'Illus', 'Necro', 'Trans'])).min(1).optional(),
+    /** Only these spells, by the sheet's name (lowercase), e.g. "misty step". */
+    named: z.array(z.string().trim().min(1)).min(1).optional(),
+
+    /** Added to the spell's damage. */
+    damage: z
+      .object({
+        add: SpellAmount.optional(),
+        /** Only damage of these types; any type when left out. */
+        types: z.array(z.enum(['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'])).min(1).optional(),
+        /** To one damage roll of the spell, as most features say ("to one damage roll of the spell"). */
+        oneRollOnly: z.boolean().optional(),
+        /** Only when the damage is rolled with dice. */
+        diceRollsOnly: z.boolean().optional(),
+        /** The dice deal their maximum. */
+        maximize: z.boolean().optional(),
+      })
+      .refine((d) => d.add !== undefined || d.maximize, 'damage adds something or maximizes the dice')
+      .optional(),
+    /** Added to the hit points the spell restores. */
+    healing: z
+      .object({ add: SpellAmount.optional(), oneRollOnly: z.boolean().optional(), diceRollsOnly: z.boolean().optional(), maximize: z.boolean().optional() })
+      .refine((d) => d.add !== undefined || d.maximize, 'healing adds something or maximizes the dice')
+      .optional(),
+    /** The casting time becomes this, e.g. "1 bns"; when from is given, only spells with that casting time, e.g. "1 a". */
+    castingTime: z.object({ from: z.string().trim().min(1).optional(), to: z.string().trim().min(1) }).optional(),
+    /** The range becomes this, e.g. "60 ft". */
+    range: z.string().trim().min(1).optional(),
+    /** A note added to the spell's description, e.g. "+30 temp HP". */
+    note: z.string().trim().min(1).optional(),
+    /** What the sheet shows in its list of things that change spells; written from the effect when left out. */
+    explanation: z.string().trim().min(1).optional(),
+  })
+  .superRefine((e, ctx) => {
+    if (!e.damage && !e.healing && !e.castingTime && !e.range && !e.note) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'a spell effect changes something' });
+  });
+export type SpellEffect = z.infer<typeof SpellEffectSchema>;
+
 /** The everyday mechanics a feature, pact or invocation puts on the sheet. */
 export const MechanicsSchema = z
   .object({
@@ -279,6 +335,8 @@ export const MechanicsSchema = z
       .optional(),
     /** Changes to attacks in the attack section, such as extra damage, a note or a wider critical range. */
     attackEffects: z.array(AttackEffectSchema).min(1).optional(),
+    /** Changes to spells on the spell sheet, such as extra damage or healing, or a shorter casting time. */
+    spellEffects: z.array(SpellEffectSchema).min(1).optional(),
     /** More picks from a class feature's list of options, e.g. one more eldritch invocation (MPMB bonusClassExtrachoices). */
     extraClassChoices: z
       .array(z.object({

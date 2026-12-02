@@ -1,4 +1,5 @@
 import { attackEffectHooks, type HookCode } from './attackEffects.js';
+import { spellEffectHook } from './spellEffects.js';
 import { ABILITY_NAMES, CODE_HOOKS, GENERAL_CODE, type GeneralCodeName, type Items, type CodeHookName, COMPANION_RULES, type Creature, OFFICIAL_PACTS, SPELL_FREQUENCIES, SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, classFrame } from '../classes.js';
 
@@ -343,7 +344,9 @@ function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanic
       ])
     : [];
   // Code the generator writes for attack effects comes first; own code for the same hook follows in its own scope
-  const generated: Partial<Record<CodeHookName, HookCode>> = hp ? attackEffectHooks(hp.m?.attackEffects, hp.className, hp.owner) : {};
+  const generated: Partial<Record<CodeHookName, HookCode>> = hp
+    ? { ...attackEffectHooks(hp.m?.attackEffects, hp.className, hp.owner), spellAdd: spellEffectHook(hp.m?.spellEffects, hp.className, hp.owner) }
+    : {};
   const parts = (h: CodeHookName): HookCode[] => [generated[h], c?.[h]].filter((x): x is HookCode => !!x);
   const used = (Object.keys(CODE_HOOKS) as CodeHookName[]).filter((h) => parts(h).length);
 
@@ -351,7 +354,12 @@ function codeLines(c: CustomCode | undefined, indent: string, hp?: { m: Mechanic
   if (!used.length) return [`${indent}calcChanges : {`, hpLines.join(',\n'), `${indent}},`, ...general];
   const body = used.map((h) => {
     const p = parts(h);
-    const lines = p.length === 1 ? p[0].code.split('\n') : p.flatMap((x) => ['(function () {', ...x.code.split('\n').map((l) => `\t${l}`), '})();']);
+    // Several parts each run in their own scope; for spellAdd, the spell counts as changed when any part changed it
+    const scoped = (x: HookCode) => ['(function () {', ...x.code.split('\n').map((l) => `\t${l}`), '})()'];
+    const lines =
+      p.length === 1 ? p[0].code.split('\n')
+        : h === 'spellAdd' ? ['var changed = false;', ...p.flatMap((x) => { const b = scoped(x); return [`if (${b[0]}`, ...b.slice(1, -1), `${b[b.length - 1]}) changed = true;`]; }), 'return changed;']
+          : p.flatMap((x) => { const b = scoped(x); b[b.length - 1] += ';'; return b; });
     const code = lines.map((l) => `${indent}\t\t\t${l}`).join('\n');
     return [`${indent}\t${h} : [`, `${indent}\t\tfunction (${CODE_HOOKS[h].join(', ')}) {`, code, `${indent}\t\t},`, `${indent}\t\t${str(p.map((x) => x.explanation).join(' '))}`, `${indent}\t]`].join('\n');
   });

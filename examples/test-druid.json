@@ -118,6 +118,19 @@
       "mechanics": {
         "resistances": [
           "Psychic"
+        ],
+        "spellEffects": [
+          {
+            "spells": "spells of 1st level and higher",
+            "classSpellsOnly": true,
+            "healing": {
+              "add": {
+                "abilityModifier": "Wis"
+              },
+              "oneRollOnly": true,
+              "diceRollsOnly": true
+            }
+          }
         ]
       }
     },
