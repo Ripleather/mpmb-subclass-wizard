@@ -220,6 +220,47 @@ describe('the wizard', () => {
     expect(await screen.findByText('Bevestigd.')).toBeTruthy();
   });
 
+  it('discusses the subclass parts on their own, and shows the ones a feature brought along', async () => {
+    const prompts: string[] = [];
+    const askClaude = async (p: string) => {
+      prompts.push(p);
+      if (p.includes('Your part in this conversation')) return '{"reply": "Je ziet onzichtbare wezens binnen 30 ft. Klopt dat?", "ready": true}';
+      if (p.includes('one object that fits InvocationSchema')) return JSON.stringify({ part: { name: 'Witch Sight', description: ['I can see invisible creatures within 30 ft'], mechanics: { vision: [{ type: 'See invisible', range: 30 }] } }, questions: [] });
+      if (p.includes('You turn a conversation about one feature')) {
+        return JSON.stringify({
+          feature: { name: 'Coven Curse', level: 1, description: ['I learn the Hag Bolt spell'], spells: [{ spell: 'hag bolt', frequency: 'known' }] },
+          parts: { newSpells: [{ name: 'Hag Bolt', classes: ['warlock'], level: 1, school: 'Evoc', time: '1 a', range: '60 ft', components: 'V,S', duration: 'Instantaneous', description: 'Spell atk, 3d6 Necrotic dmg', descriptionFull: ['A bolt of necrotic energy.'] }] },
+          questions: [],
+        });
+      }
+      return 'unexpected';
+    };
+    setup({ askClaude, lang: 'nl' });
+    click(/Nieuwe subclass maken/);
+    type('Naam van de subclass', 'The Coven');
+    step('Per level');
+    expect(screen.getByRole('heading', { name: 'Onderdelen van de subclass' })).toBeTruthy();
+    // a new invocation, discussed on its own
+    click('Nieuwe invocation');
+    type('Beschrijf het in je eigen woorden, in elke taal', 'Ik zie onzichtbare wezens binnen 30 ft');
+    click('Versturen');
+    expect(await screen.findByText('Bevestigen')).toBeTruthy();
+    expect(prompts[0]).toContain('a new eldritch invocation (new)');
+    expect(screen.getByText('See invisible 30 ft.')).toBeTruthy();
+    click('Bevestigen');
+    expect(await screen.findByText('Bevestigd.')).toBeTruthy();
+    expect(screen.getByText('bevestigd')).toBeTruthy();
+    // a feature that needs a new spell brings it along; the block shows where it came from
+    fireEvent.click(screen.getAllByRole('button', { name: 'Feature toevoegen' })[0]);
+    type('Naam van de feature', 'Coven Curse');
+    // the feature comes before the parts block, so its message box and button come first
+    type('Beschrijf de feature in je eigen woorden, in elke taal', 'Ik leer de spell Hag Bolt', 0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Versturen' })[0]);
+    expect(await screen.findByText('uit de feature Coven Curse')).toBeTruthy();
+    expect(screen.getByText('Hag Bolt')).toBeTruthy();
+    expect(screen.getByText('Nieuwe spells: Hag Bolt.')).toBeTruthy();
+  });
+
   it('says so when Claude gives no usable answer', async () => {
     setup({ askClaude: async () => 'Sorry, I cannot help with that.' });
     click(/Start a new subclass/);

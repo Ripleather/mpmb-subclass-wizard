@@ -178,3 +178,24 @@ export function describeParts(d: SubclassDesign, keys: string[], lang: Lang): st
   }
   return out;
 }
+
+/** What the sheet does with one subclass part, in plain words. */
+export function describePart(kind: string, value: unknown, lang: Lang): string[] {
+  const T = (nl: string, en: string) => (lang === 'nl' ? nl : en);
+  if (value === undefined || value === null) return [];
+  if (kind === 'expandedSpells') return [T(`Voegt toe aan de spell list: ${(value as string[]).join(', ')}.`, `Adds to the spell list: ${(value as string[]).join(', ')}.`)];
+  if (kind === 'spellcasting') {
+    const s = value as NonNullable<SubclassDesign['spellcasting']>;
+    return [T(`Maakt de class een spellcaster met ${s.ability}.`, `Makes the class a spellcaster with ${s.ability}.`), T(`Spell slots: ${s.slots.kind}.`, `Spell slots: ${s.slots.kind}.`)];
+  }
+  if (kind === 'pacts' || kind === 'invocations') return describeFeature({ ...(value as object), level: 1 } as Feature, lang);
+  if (kind === 'newSpells') {
+    const s = value as NonNullable<SubclassDesign['newSpells']>[number];
+    return [T(`Nieuwe spell ${s.name}: level ${s.level}, ${s.school}, ${s.time}, ${s.range}, ${s.duration}.`, `New spell ${s.name}: level ${s.level}, ${s.school}, ${s.time}, ${s.range}, ${s.duration}.`), T(`Op de spell sheet: ${s.description}`, `On the spell sheet: ${s.description}`)];
+  }
+  if (kind === 'companionTemplates') {
+    const c = value as NonNullable<SubclassDesign['companionTemplates']>[number];
+    return [T(`Companion-regels "${c.name}" in het Companion Options-menu.`, `Companion rules "${c.name}" in the Companion Options menu.`)];
+  }
+  return [];
+}

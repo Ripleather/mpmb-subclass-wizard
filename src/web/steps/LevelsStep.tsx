@@ -6,6 +6,7 @@ import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
 import { FeatureConversation } from './FeatureConversation.js';
+import { PartsBlock } from './PartsBlock.js';
 import type { Lang } from '../../wizard/describe.js';
 import type { Platform } from '../platform.js';
 
@@ -176,7 +177,10 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
           )}
         </Field>
       )}
-      {additions.length > 0 && (
+      {askClaude && (
+        <PartsBlock t={t} lang={lang} draft={draft} reference={reference ? { name: reference.name } : undefined} askClaude={askClaude} onChange={onChange} />
+      )}
+      {!askClaude && additions.length > 0 && (
         <section class="additions">
           <h2>{l.additionsTitle}</h2>
           <p class="hint">{l.additionsLead}</p>
