@@ -184,8 +184,14 @@ describe('the wizard', () => {
         });
       }
       if (p.includes('edited the sheet text')) return '{"differences": ["De tekst noemt 1d8, de sheet rekent met 1d6."]}';
+      if (p.includes('Pick 6 to 10')) return '{"subclasses": ["Warlock: the Hexblade (X)", "Paladin: Oath of Vengeance (P)"]}';
+      if (p.includes('You judge the balance')) {
+        balanceCalls++;
+        return JSON.stringify({ levels: [{ level: 1, verdict: 'too strong', feedback: 'Extra damage zonder concentratie op level 1 gaat boven Hexblade\'s Curse uit.', comparisons: ["Hexblade's Curse: proficiency bonus extra damage, 1 keer per short rest"], advice: 'Maak er 1 keer per short rest van.' }] });
+      }
       return 'unexpected';
     };
+    let balanceCalls = 0;
     setup({ askClaude, lang: 'nl' });
     click(/Nieuwe subclass maken/);
     type('Naam van de subclass', 'The Coven');
@@ -212,12 +218,20 @@ describe('the wizard', () => {
     // Unchanged text: confirming asks Claude nothing
     click('Deze feature bevestigen');
     expect(await screen.findByText('Bevestigd.')).toBeTruthy();
-    expect(prompts).toHaveLength(3);
+    // confirming asks nothing about the text, and has Claude assess the balance from this level on: a selection, then the judgement
+    expect(await screen.findByText('Balans: duidelijk te sterk op dit level')).toBeTruthy();
+    expect(screen.getByText('Maak er 1 keer per short rest van.')).toBeTruthy();
+    expect(prompts.slice(3).map((p) => (p.includes('Pick 6 to 10') ? 'select' : p.includes('You judge the balance') ? 'judge' : 'other'))).toEqual(['select', 'judge']);
+    expect(prompts[4]).toContain('Warlock: the Hexblade (X)');
+    expect(prompts[4]).toContain('Write feedback, comparisons and advice in Dutch.');
+    expect(balanceCalls).toBe(1);
     // An edit takes the confirmation away; confirming then has Claude compare the text with the automation
     type('Tekst op de sheet (Engels)', 'As a bonus action, I can curse a creature I can see within 30 ft for 1 minute\nMy weapon attacks deal +1d8 necrotic damage to the cursed creature');
     click('Deze feature bevestigen');
     expect(await screen.findByText('De tekst noemt 1d8, de sheet rekent met 1d6.')).toBeTruthy();
-    expect(prompts[3]).toContain('+1d8 necrotic damage');
+    // the edit changed the design, so the feedback for level 1 is out of date and gone
+    expect(screen.queryByText('Balans: duidelijk te sterk op dit level')).toBeNull();
+    expect(prompts[5]).toContain('+1d8 necrotic damage');
     click('Toch bevestigen');
     expect(await screen.findByText('Bevestigd.')).toBeTruthy();
   });

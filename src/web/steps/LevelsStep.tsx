@@ -5,7 +5,9 @@ import { ABILITY_NAMES } from '../../design.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import { assess, feedbackAt, withFeedback } from '../../wizard/balance.js';
+import { BalanceNote } from './Balance.js';
 import { FeatureConversation } from './FeatureConversation.js';
 import { examplesFor, examplesOf } from '../../wizard/examplesView.js';
 import type { AttackDataState } from '../../wizard/draft.js';
@@ -34,6 +36,9 @@ function extras(f: Feature, t: Texts): string[] {
 export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, askClaude = null, attack = { state: 'loading' } }: { t: Texts; lang?: Lang; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude']; attack?: AttackDataState }) {
   // the checks of own attack code, once per change of the draft
   const examples = useMemo(() => examplesFor(draft, attack), [draft, attack]);
+  const latest = useRef(draft);
+  latest.current = draft;
+  const [balance, setBalance] = useState<{ busy: number | null; failed: number | null }>({ busy: null, failed: null });
   const l = t.levels;
   const frameLevels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
   // The class's subclass levels, plus any other level the builder put a feature at
@@ -43,6 +48,21 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
   // The reference may come from another class, with features at other levels: each shows at the last level of this class it has reached.
   const referenceAt = (i: number): OfficialFeature[] =>
     (reference?.features ?? []).filter((f) => (i === 0 || f.level >= levels[i]) && (i === levels.length - 1 || f.level < levels[i + 1]));
+
+  // Balance: after a confirmation, the level and every level above it are assessed again (never binding)
+  const runBalance = async (d: Draft, from: number) => {
+    if (!askClaude || official.state !== 'ready') return;
+    setBalance({ busy: from, failed: null });
+    try {
+      const out = await assess(d, from, official.list, reference, lang, askClaude);
+      if (out.kind === 'done') {
+        onChange(withFeedback(latest.current, out.feedback));
+        setBalance({ busy: null, failed: null });
+      } else setBalance({ busy: null, failed: from });
+    } catch {
+      setBalance({ busy: null, failed: from });
+    }
+  };
 
   const update = (index: number, f: Feature) => onChange({ ...draft, features: draft.features.map((g, i) => (i === index ? f : g)) });
   const remove = (index: number) => onChange({ ...draft, features: draft.features.filter((_, i) => i !== index) });
@@ -68,6 +88,19 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
     <section>
       <h1>{l.title}</h1>
       <p class="lead">{askClaude ? l.leadClaude : l.lead}</p>
+      {balance.busy !== null && (
+        <p class="hint" role="status">
+          {l.balance.busy(balance.busy)}
+        </p>
+      )}
+      {balance.failed !== null && (
+        <p class="error" role="alert">
+          {l.balance.failed}{' '}
+          <button type="button" class="link" onClick={() => runBalance(latest.current, balance.failed!)}>
+            {l.balance.retry}
+          </button>
+        </p>
+      )}
       {draft.reference && official.state === 'loading' && <p class="hint" role="status">{l.refLoading}</p>}
       {draft.reference && official.state === 'failed' && (
         <p class="error" role="alert">
@@ -138,6 +171,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                           askClaude={askClaude}
                           onChange={onChange}
                           examples={examplesOf(examples, f.name)}
+                          onConfirmed={(d, lvl) => runBalance(d, lvl)}
                         />
                       )}
                       {kept.length > 0 && (
@@ -155,6 +189,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                 <button type="button" onClick={() => add(level)}>
                   {l.add}
                 </button>
+                <BalanceNote t={t} fb={feedbackAt(draft, level)} />
               </div>
             </li>
           );
@@ -184,7 +219,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
         </Field>
       )}
       {askClaude && (
-        <PartsBlock t={t} lang={lang} draft={draft} reference={reference ? { name: reference.name } : undefined} askClaude={askClaude} onChange={onChange} examples={examples} />
+        <PartsBlock t={t} lang={lang} draft={draft} reference={reference ? { name: reference.name } : undefined} askClaude={askClaude} onChange={onChange} examples={examples} onConfirmed={(d) => runBalance(d, 1)} />
       )}
       {!askClaude && additions.length > 0 && (
         <section class="additions">
