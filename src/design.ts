@@ -911,6 +911,12 @@ export const SubclassDesignSchema = z
     newSpells: z.array(NewSpellSchema).optional(),
     /** Companion rules the player applies to a creature of their choice, like the Beast Master's. */
     companionTemplates: z.array(CompanionTemplateSchema).optional(),
+    /**
+     * The wizard's notes on the subclass parts (conversation, confirmation, and the feature a part came from), keyed by
+     * the part ("expandedSpells", "spellcasting") or the part and the item's name in lowercase ("invocations:test spark").
+     * The sheet does not use them.
+     */
+    wizardParts: z.record(FeatureWizardSchema.extend({ origin: z.string().optional() })).optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];

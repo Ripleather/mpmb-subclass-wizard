@@ -26,6 +26,15 @@ export type Parts = Partial<Pick<SubclassDesign, (typeof PART_KEYS)[number]>>;
 
 const clsName = (d: Draft) => CLASS_FRAMES[d.className].name;
 
+export function subclassLine(d: Draft): string {
+  return `Class: ${clsName(d)}. Subclass: ${d.name || '(unnamed)'}.${d.concept?.trim() ? ` Concept: ${d.concept.trim()}` : ''}`;
+}
+
+/** The subclass's features, one line each, for context. */
+export function featureLines(d: Draft, skip = -1): string[] {
+  return d.features.filter((_, i) => i !== skip).map((o) => `- Level ${o.level}, ${o.name || '(unnamed)'}: ${o.description.filter((l) => l.trim()).join(' / ') || '(no text yet)'}`);
+}
+
 function contextLines(c: FeatureContext): string[] {
   const d = c.draft;
   const f = d.features[c.index];
@@ -42,7 +51,7 @@ function contextLines(c: FeatureContext): string[] {
   ];
 }
 
-function transcript(turns: Turn[]): string[] {
+export function transcript(turns: Turn[]): string[] {
   return turns.map((t) => `${t.role === 'builder' ? 'Builder' : 'Claude'}: ${t.text}`);
 }
 
@@ -73,7 +82,7 @@ export interface TalkAnswer {
   ready: boolean;
 }
 
-const jsonIn = (text: string): unknown => {
+export const jsonIn = (text: string): unknown => {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end <= start) return undefined;
@@ -131,12 +140,12 @@ export function convertPrompt(c: FeatureContext, turns: Turn[], previous?: { ans
 }
 
 export type ConvertOutcome =
-  | { kind: 'done'; draft: Draft; feature: Feature; partsChanged: (typeof PART_KEYS)[number][] }
+  | { kind: 'done'; draft: Draft; feature: Feature; partsChanged: (typeof PART_KEYS)[number][]; parts: Parts }
   | { kind: 'questions'; questions: string[] }
   | { kind: 'failed'; problems: string[] };
 
 /** Merges a part list: an entry with the same name replaces the one there, new entries are added. */
-function mergeByName<T extends { name: string }>(old: T[] | undefined, add: T[]): T[] {
+export function mergeByName<T extends { name: string }>(old: T[] | undefined, add: T[]): T[] {
   const out = [...(old ?? [])];
   for (const a of add) {
     const i = out.findIndex((o) => o.name.toLowerCase() === a.name.toLowerCase());
@@ -197,21 +206,18 @@ export async function convert(c: FeatureContext, turns: Turn[], ask: Ask, tries 
       const parsed = SubclassDesignSchema.safeParse(cleanDraft(draft));
       // Take the schema's own reading of the feature (defaults filled in) when the whole draft already passes
       const checked = parsed.success ? { ...draft, features: draft.features.map((x, i) => (i === c.index ? { ...parsed.data.features[i], wizard: x.wizard } : x)) } : draft;
-      return { kind: 'done', draft: checked, feature: checked.features[c.index], partsChanged: PART_KEYS.filter((k) => parts[k] !== undefined) };
+      return { kind: 'done', draft: checked, feature: checked.features[c.index], partsChanged: PART_KEYS.filter((k) => parts[k] !== undefined), parts };
     }
     previous = { answer: JSON.stringify({ feature: v.feature, parts: v.parts }).slice(0, 12000), problems };
   }
   return { kind: 'failed', problems: previous?.problems ?? [] };
 }
 
-/** After the builder edited the sheet lines: does the text still say what the sheet does? */
-export function checkTextPrompt(c: FeatureContext): string {
-  const f = c.draft.features[c.index];
-  const { wizard, description, ...automation } = f;
-  void wizard;
+/** After the builder edited sheet lines: does the text still say what the sheet does? */
+export function checkPromptFor(intro: string[], description: string[], automation: unknown, turns: Turn[]): string {
   return [
-    'A builder of a homebrew D&D 5e (2014) subclass edited the sheet text of a feature. Compare the text with what the sheet automates for it.',
-    ...contextLines(c),
+    'A builder of a homebrew D&D 5e (2014) subclass edited the sheet text of a part of it. Compare the text with what the sheet automates for it.',
+    ...intro,
     '',
     'The sheet text now:',
     ...description,
@@ -221,10 +227,15 @@ export function checkTextPrompt(c: FeatureContext): string {
     '',
     'List each place where the text and the automation disagree (a number, die, range, duration, use, recovery, action, damage type, condition and so on), in the language of the conversation below. Wording and style do not count.',
     'The conversation, for the language:',
-    ...transcript((wizard?.turns ?? []).slice(-2)),
+    ...transcript(turns.slice(-2)),
     '',
     'Answer with JSON only, no other text: {"differences": ["..."]}; an empty list when they agree.',
   ].join('\n');
+}
+
+export function checkTextPrompt(c: FeatureContext): string {
+  const { wizard, description, ...automation } = c.draft.features[c.index];
+  return checkPromptFor(contextLines(c), description, automation, wizard?.turns ?? []);
 }
 
 export function parseCheck(text: string): string[] | null {
