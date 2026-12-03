@@ -93,7 +93,8 @@ describe('official subclasses for step 2', () => {
     }) as typeof fetch;
     await expect(loadOfficialScripts(failing)).rejects.toThrow(/503/);
     const working = (async () => new Response('var x = 1;')) as typeof fetch;
-    await expect(loadOfficialScripts(working)).resolves.toHaveLength(3);
-    expect(calls).toBe(3);
+    // classes, sources, weapons and spells from the sheet, and the WotC content
+    await expect(loadOfficialScripts(working)).resolves.toHaveLength(5);
+    expect(calls).toBe(5);
   });
 });

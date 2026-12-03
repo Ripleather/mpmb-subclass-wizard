@@ -1,5 +1,6 @@
 // Interface texts. The interface follows the builder's language; what goes on the sheet is always English.
 import type { Problem, StepNumber } from '../wizard/draft.js';
+import type { ExampleIssue } from '../calc/examples.js';
 
 export type Lang = 'en' | 'nl';
 
@@ -106,6 +107,33 @@ const en = {
       first: 'Describe it in your own words, in any language',
       add: { pacts: 'New pact boon', invocations: 'New invocation', newSpells: 'New spell', companionTemplates: 'New companion rules' },
     },
+    examples: {
+      title: 'Examples of own attack code, checked',
+      loading: 'Checking the examples…',
+      failed: 'The data to check the examples did not load. The export step offers to load it again.',
+      error: (m: string) => `The examples could not be checked: ${m}`,
+      unchecked: (hook: string) => `Own attack code (${hook}) without examples: it cannot be checked, and the download waits for examples. Ask Claude for them in the conversation.`,
+      which: (attack: string, level: number) => `${attack}, level ${level}:`,
+      ok: 'matches.',
+      wrong: 'does not match.',
+      without: (r: string) => `Without the code: ${r}`,
+      with: (r: string) => `With the code: ${r}`,
+      issue: (i: ExampleIssue): string => {
+        const sign = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
+        switch (i.kind) {
+          case 'codeFails': return `The code fails: ${i.error}`;
+          case 'unknownAttack': return `The sheet does not know the attack "${i.attack}".`;
+          case 'changes': return 'The row changes, and the example expects no change.';
+          case 'description': return `The description reads "${i.actual}", without "${i.expected}".`;
+          case 'toHitChange': return `To hit goes from ${i.before} to ${i.after}; the example expects ${sign(i.expected)}.`;
+          case 'damageBonusChange': return `Damage goes from ${i.before || 'nothing'} to ${i.after || 'nothing'}; the example expects ${sign(i.expected)}.`;
+          case 'damage': return `Damage reads ${i.actual || 'nothing'}; the example expects ${i.expected}.`;
+          case 'damageType': return `The damage type is ${i.actual || 'empty'}; the example expects ${i.expected}.`;
+          case 'range': return `The range is ${i.actual || 'empty'}; the example expects ${i.expected}.`;
+          case 'ability': return `The attack uses ${i.actual || 'no ability'}; the example expects ${i.expected}.`;
+        }
+      },
+    },
     conv: {
       turns: 'Conversation with Claude',
       you: 'You',
@@ -145,6 +173,7 @@ const en = {
       `Type "${name} ${cls} ${level}" in the class field. The sheet shows ${first}.`,
       'Raise the level step by step to 20. Every feature appears at its level, and no error message shows up.',
     ],
+    retryExamples: 'Load the data for the examples again',
     report: 'Report a problem',
     reportHint: 'Attach the .js file and describe what the sheet did.',
   },
@@ -158,6 +187,10 @@ const en = {
       case 'featureNameMissing': return `Feature ${p.position} at level ${p.level} has no name.`;
       case 'featureTextMissing': return `${p.feature || 'A feature'} at level ${p.level} has no text for the sheet.`;
       case 'other': return `${steps[p.step]}: ${p.where}: ${p.message}`;
+      case 'examplesLoading': return 'The examples of own attack code are still being checked.';
+      case 'examplesUnavailable': return 'The examples of own attack code could not be checked: the data for it did not load.';
+      case 'attackCodeUnchecked': return `${p.owner}: own attack code (${p.hook}) has no examples, so it cannot be checked. Ask Claude for examples in the conversation.`;
+      case 'exampleFails': return `${p.owner}: the example "${p.attack}" at level ${p.level} does not match what the code does.`;
     }
   },
 };
@@ -263,6 +296,33 @@ const nl: Texts = {
       first: 'Beschrijf het in je eigen woorden, in elke taal',
       add: { pacts: 'Nieuwe pact boon', invocations: 'Nieuwe invocation', newSpells: 'Nieuwe spell', companionTemplates: 'Nieuwe companion-regels' },
     },
+    examples: {
+      title: 'Voorbeelden bij eigen aanvalscode, nagerekend',
+      loading: 'De voorbeelden worden nagerekend…',
+      failed: 'De gegevens om de voorbeelden na te rekenen laadden niet. Bij de export kun je ze opnieuw laden.',
+      error: (m) => `De voorbeelden konden niet worden nagerekend: ${m}`,
+      unchecked: (hook) => `Eigen aanvalscode (${hook}) zonder voorbeelden: die kan niet worden nagerekend, en downloaden wacht op voorbeelden. Vraag Claude er in het gesprek om.`,
+      which: (attack, level) => `${attack}, level ${level}:`,
+      ok: 'klopt.',
+      wrong: 'klopt niet.',
+      without: (r) => `Zonder de code: ${r}`,
+      with: (r) => `Met de code: ${r}`,
+      issue: (i) => {
+        const sign = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
+        switch (i.kind) {
+          case 'codeFails': return `De code geeft een fout: ${i.error}`;
+          case 'unknownAttack': return `De sheet kent de aanval "${i.attack}" niet.`;
+          case 'changes': return 'De regel verandert, en het voorbeeld verwacht geen verandering.';
+          case 'description': return `De beschrijving luidt "${i.actual}", zonder "${i.expected}".`;
+          case 'toHitChange': return `To hit gaat van ${i.before} naar ${i.after}; het voorbeeld verwacht ${sign(i.expected)}.`;
+          case 'damageBonusChange': return `Damage gaat van ${i.before || 'niets'} naar ${i.after || 'niets'}; het voorbeeld verwacht ${sign(i.expected)}.`;
+          case 'damage': return `Damage is ${i.actual || 'niets'}; het voorbeeld verwacht ${i.expected}.`;
+          case 'damageType': return `Het damage type is ${i.actual || 'leeg'}; het voorbeeld verwacht ${i.expected}.`;
+          case 'range': return `De range is ${i.actual || 'leeg'}; het voorbeeld verwacht ${i.expected}.`;
+          case 'ability': return `De aanval gebruikt ${i.actual || 'geen ability'}; het voorbeeld verwacht ${i.expected}.`;
+        }
+      },
+    },
     conv: {
       turns: 'Gesprek met Claude',
       you: 'Jij',
@@ -302,6 +362,7 @@ const nl: Texts = {
       `Typ "${name} ${cls} ${level}" in het class-veld. De sheet toont ${first}.`,
       'Verhoog het level stap voor stap tot 20. Elke feature verschijnt op zijn level, zonder foutmelding.',
     ],
+    retryExamples: 'De gegevens voor de voorbeelden opnieuw laden',
     report: 'Probleem melden',
     reportHint: 'Voeg het .js-bestand toe en beschrijf wat de sheet deed.',
   },
@@ -315,6 +376,10 @@ const nl: Texts = {
       case 'featureNameMissing': return `Feature ${p.position} op level ${p.level} heeft geen naam.`;
       case 'featureTextMissing': return `${p.feature || 'Een feature'} op level ${p.level} heeft geen tekst voor de sheet.`;
       case 'other': return `${steps[p.step]}: ${p.where}: ${p.message}`;
+      case 'examplesLoading': return 'De voorbeelden bij eigen aanvalscode worden nog nagerekend.';
+      case 'examplesUnavailable': return 'De voorbeelden bij eigen aanvalscode konden niet worden nagerekend: de gegevens daarvoor laadden niet.';
+      case 'attackCodeUnchecked': return `${p.owner}: eigen aanvalscode (${p.hook}) heeft geen voorbeelden en kan dus niet worden nagerekend. Vraag Claude in het gesprek om voorbeelden.`;
+      case 'exampleFails': return `${p.owner}: het voorbeeld "${p.attack}" op level ${p.level} klopt niet met wat de code doet.`;
     }
   },
 };

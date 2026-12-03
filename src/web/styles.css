@@ -168,3 +168,10 @@ input.short { width: 10rem; }
 .part-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .part-line { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: baseline; }
 .part-name { font-weight: 600; }
+
+/* Checked examples of own attack code */
+.examples ul { margin: 0; padding-left: 1.2rem; }
+.example { margin-bottom: 0.4rem; }
+.example.good strong { color: var(--accent-ink); }
+.example.bad strong, .example.bad { color: var(--danger); }
+.example.bad .hint { color: var(--muted); }

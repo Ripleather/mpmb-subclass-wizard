@@ -5,7 +5,10 @@ import { ABILITY_NAMES } from '../../design.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
+import { useMemo } from 'preact/hooks';
 import { FeatureConversation } from './FeatureConversation.js';
+import { examplesFor, examplesOf } from '../../wizard/examplesView.js';
+import type { AttackDataState } from '../../wizard/draft.js';
 import { PartsBlock } from './PartsBlock.js';
 import type { Lang } from '../../wizard/describe.js';
 import type { Platform } from '../platform.js';
@@ -28,7 +31,9 @@ function extras(f: Feature, t: Texts): string[] {
   ];
 }
 
-export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, askClaude = null }: { t: Texts; lang?: Lang; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude'] }) {
+export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, askClaude = null, attack = { state: 'loading' } }: { t: Texts; lang?: Lang; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude']; attack?: AttackDataState }) {
+  // the checks of own attack code, once per change of the draft
+  const examples = useMemo(() => examplesFor(draft, attack), [draft, attack]);
   const l = t.levels;
   const frameLevels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
   // The class's subclass levels, plus any other level the builder put a feature at
@@ -132,6 +137,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                           reference={reference ? { name: reference.name, features: reference.features.filter((r) => r.level <= level) } : undefined}
                           askClaude={askClaude}
                           onChange={onChange}
+                          examples={examplesOf(examples, f.name)}
                         />
                       )}
                       {kept.length > 0 && (
@@ -178,7 +184,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
         </Field>
       )}
       {askClaude && (
-        <PartsBlock t={t} lang={lang} draft={draft} reference={reference ? { name: reference.name } : undefined} askClaude={askClaude} onChange={onChange} />
+        <PartsBlock t={t} lang={lang} draft={draft} reference={reference ? { name: reference.name } : undefined} askClaude={askClaude} onChange={onChange} examples={examples} />
       )}
       {!askClaude && additions.length > 0 && (
         <section class="additions">

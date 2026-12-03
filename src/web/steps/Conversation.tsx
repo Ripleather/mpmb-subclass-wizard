@@ -2,6 +2,8 @@ import { useRef, useState } from 'preact/hooks';
 import type { Draft } from '../../wizard/draft.js';
 import type { Texts } from '../i18n.js';
 import { parseCheck, parseTalk, type Turn } from '../../wizard/conversation.js';
+import type { ExamplesView } from '../../wizard/examplesView.js';
+import type { AttackRow } from '../../calc/attack.js';
 
 export type Outcome = { kind: 'done'; draft: Draft } | { kind: 'questions'; questions: string[] } | { kind: 'failed'; problems: string[] };
 
@@ -29,7 +31,7 @@ type Busy = 'talking' | 'converting' | 'checking' | null;
  * The conversation with Claude about one thing in the design, in two phases, and its review once it is set up.
  * The draft and the adapter are read through refs, since answers arrive after other changes.
  */
-export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel, firstLabel }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string; firstLabel?: string }) {
+export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel, firstLabel, examples = null }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string; firstLabel?: string; examples?: ExamplesView | null }) {
   const c = t.levels.conv;
   const latest = useRef(draft);
   latest.current = draft;
@@ -181,6 +183,7 @@ export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLa
           ) : (
             <p class="hint">{c.textOnly}</p>
           )}
+          {examples && <Examples t={t} view={examples} />}
           {differences && (
             <div class="warning" role="alert">
               <p>{c.differences}</p>
@@ -204,6 +207,45 @@ export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLa
             </button>
           )}
         </section>
+      )}
+    </div>
+  );
+}
+
+/** The checks of the own attack code in a review: each example with the row without and with the code. */
+function Examples({ t, view }: { t: Texts; view: ExamplesView }) {
+  const x = t.levels.examples;
+  const row = (r: AttackRow) => [r.toHit, r.damage, r.damageType].filter(Boolean).join(', ') + (r.description ? ` (${r.description})` : '');
+  return (
+    <div class="examples">
+      <p class="ref-title">{x.title}</p>
+      {view.state === 'loading' && <p class="hint" role="status">{x.loading}</p>}
+      {view.state === 'failed' && <p class="error">{x.failed}</p>}
+      {view.state === 'error' && <p class="error">{x.error(view.message)}</p>}
+      {view.state === 'ready' && (
+        <ul>
+          {view.unchecked.map((u, i) => (
+            <li key={`u${i}`} class="example bad">
+              {x.unchecked(u.hook)}
+            </li>
+          ))}
+          {view.results.map((r, i) => (
+            <li key={i} class={`example ${r.ok ? 'good' : 'bad'}`}>
+              <strong>{x.which(r.example.attack, r.example.level)}</strong> {r.ok ? x.ok : x.wrong}
+              <br />
+              <span class="hint">{x.without(row(r.before) || '–')}</span>
+              <br />
+              <span class="hint">{x.with(row(r.after) || '–')}</span>
+              {!r.ok && (
+                <ul>
+                  {r.issues.map((p, j) => (
+                    <li key={j}>{x.issue(p)}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

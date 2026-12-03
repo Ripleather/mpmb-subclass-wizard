@@ -5,9 +5,10 @@ import { checkTextPrompt, convert, talkPrompt, textEdited, type FeatureContext, 
 import { describeFeature, describeParts, type Lang } from '../../wizard/describe.js';
 import { recordOrigin } from '../../wizard/parts.js';
 import { Conversation, type ConversationAdapter } from './Conversation.js';
+import type { ExamplesView } from '../../wizard/examplesView.js';
 
 /** The conversation about one feature, and its review. */
-export function FeatureConversation({ t, lang, draft, index, reference, askClaude, onChange }: {
+export function FeatureConversation({ t, lang, draft, index, reference, askClaude, onChange, examples = null }: {
   t: Texts;
   lang: Lang;
   draft: Draft;
@@ -15,6 +16,7 @@ export function FeatureConversation({ t, lang, draft, index, reference, askClaud
   reference?: FeatureContext['reference'];
   askClaude: NonNullable<Platform['askClaude']>;
   onChange: (d: Draft) => void;
+  examples?: ExamplesView | null;
 }) {
   const ctx = (d: Draft): FeatureContext => ({ draft: d, index, reference });
   const feature = (d: Draft) => d.features[index];
@@ -41,5 +43,5 @@ export function FeatureConversation({ t, lang, draft, index, reference, askClaud
     confirm: (d) => withFeature(d, { ...feature(d), wizard: { turns: notes(d)?.turns ?? [], convertedText: feature(d).description.filter((l) => l.trim()), confirmed: true } }),
     automation: (d) => [...describeFeature(feature(d), lang), ...describeParts(d, [...new Set(partsFrom(d))], lang)],
   };
-  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.conv.confirm} />;
+  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.conv.confirm} examples={examples} />;
 }

@@ -10,6 +10,8 @@ import { ExportStep } from './steps/ExportStep.js';
 import { downloadFile } from './download.js';
 import type { Platform } from './platform.js';
 import { useOfficial } from './useOfficial.js';
+import { useAttackData } from './useAttackData.js';
+import { sheetData } from '../calc/sheetData.js';
 
 export interface AppProps {
   /** Where work is saved between visits; the browser's localStorage by default. */
@@ -21,6 +23,8 @@ export interface AppProps {
   /** Asks Claude on the viewer's own plan; absent outside a Claude artifact. */
   askClaude?: Platform['askClaude'];
   inArtifact?: boolean;
+  /** The attack calculator's data; by default read from the sheet's code that loadScripts brings. */
+  loadAttackData?: Platform['loadAttackData'];
   lang?: Lang;
 }
 
@@ -31,10 +35,11 @@ const browserDownload: Platform['download'] = async (fileName, content) => {
 
 type Work = { draft: Draft; step: StepNumber };
 
-export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = browserDownload, askClaude = null, inArtifact = false, loadOfficial, lang: initialLang }: AppProps) {
+export function App({ storage = globalThis.localStorage, loadScripts = loadOfficialScripts, download = browserDownload, askClaude = null, inArtifact = false, loadOfficial, loadAttackData, lang: initialLang }: AppProps) {
   const [lang, setLang] = useState<Lang>(initialLang ?? detectLang());
   const [work, setWork] = useState<Work | null>(null);
   const { official, retry } = useOfficial(loadScripts, loadOfficial ?? undefined);
+  const { attack, retryAttack } = useAttackData(loadAttackData ?? (() => loadScripts().then((scripts) => sheetData(scripts))));
   const t = TEXTS[lang];
 
   useEffect(() => {
@@ -90,8 +95,8 @@ export function App({ storage = globalThis.localStorage, loadScripts = loadOffic
       <main class="page">
         {step === 1 && <SketchStep t={t} draft={draft} onChange={setDraft} />}
         {step === 2 && <ReferenceStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
-        {step === 3 && <LevelsStep t={t} lang={lang} draft={draft} onChange={setDraft} official={official} retry={retry} askClaude={askClaude} />}
-        {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} inArtifact={inArtifact} />}
+        {step === 3 && <LevelsStep t={t} lang={lang} draft={draft} onChange={setDraft} official={official} retry={retry} askClaude={askClaude} attack={attack} />}
+        {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} inArtifact={inArtifact} attack={attack} retryAttack={retryAttack} />}
       </main>
       <footer class="pager">
         {step > 1 ? (

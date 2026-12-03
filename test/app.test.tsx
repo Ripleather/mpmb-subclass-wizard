@@ -15,6 +15,8 @@ const testPatron: SubclassDesign = JSON.parse(fs.readFileSync(path.join(import.m
 const officialScripts = [
   fs.readFileSync(path.join(mpmbDir, '_variables/ListsClasses.js'), 'utf8'),
   fs.readFileSync(path.join(mpmbDir, '_variables/ListsSources.js'), 'utf8'),
+  fs.readFileSync(path.join(mpmbDir, '_variables/ListsGear.js'), 'utf8'),
+  fs.readFileSync(path.join(mpmbDir, '_variables/ListsSpells.js'), 'utf8'),
   fs.readFileSync(process.env.MPMB_WOTC_FILE!, 'utf8'),
 ];
 
@@ -259,6 +261,55 @@ describe('the wizard', () => {
     expect(await screen.findByText('uit de feature Coven Curse')).toBeTruthy();
     expect(screen.getByText('Hag Bolt')).toBeTruthy();
     expect(screen.getByText('Nieuwe spells: Hag Bolt.')).toBeTruthy();
+  });
+
+  it('checks the examples of own attack code in the review, and holds the download until they match', async () => {
+    const code = (damage: number) => ({
+      atkCalc: {
+        code: 'if (v.isMeleeWeapon) output.extraDmg += 2;',
+        explanation: 'My melee weapons deal 2 extra damage',
+        examples: [
+          { attack: 'Longsword', level: 1, scores: { Str: 16 }, expect: { damageBonusChange: damage } },
+          { attack: 'Shortbow', level: 1, expect: { unchanged: true } },
+        ],
+      },
+    });
+    let damage = 3;
+    const askClaude = async (p: string) => {
+      if (p.includes('Your part in this conversation')) return '{"reply": "Melee-wapens doen 2 extra damage.", "ready": true}';
+      return JSON.stringify({ feature: { name: 'Coven Fury', level: 1, description: ['My melee weapon attacks deal +2 damage'], code: code(damage) }, parts: {}, questions: [] });
+    };
+    setup({ askClaude, lang: 'nl' });
+    click(/Nieuwe subclass maken/);
+    type('Naam van de subclass', 'The Coven');
+    type('Naam van de bron', 'Testboek');
+    type('Afkorting', 'TB');
+    step('Per level');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Feature toevoegen' })[0]);
+    type('Naam van de feature', 'Coven Fury');
+    type('Beschrijf de feature in je eigen woorden, in elke taal', 'Mijn melee-wapens doen 2 extra damage');
+    click('Versturen');
+    expect(await screen.findByText('Voorbeelden bij eigen aanvalscode, nagerekend')).toBeTruthy();
+    const examples = screen.getByText('Voorbeelden bij eigen aanvalscode, nagerekend').parentElement!.textContent!;
+    // the example says +3, the code adds 2
+    expect(examples).toContain('Longsword, level 1: klopt niet.');
+    // a warlock is not proficient with a longsword: Str +3 only
+    expect(examples).toContain('Zonder de code: +3, 1d8+3, Slashing (Versatile (1d10))');
+    expect(examples).toContain('Met de code: +3, 1d8+5, Slashing (Versatile (1d10))');
+    expect(examples).toContain('Damage gaat van 1d8+3 naar 1d8+5; het voorbeeld verwacht +3.');
+    expect(examples).toContain('Shortbow, level 1: klopt.');
+    step('Export');
+    expect(screen.getByText('Coven Fury: het voorbeeld "Longsword" op level 1 klopt niet met wat de code doet.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Download/ })).toBeNull();
+    // with a correct example the download is free
+    damage = 2;
+    step('Per level');
+    type('Je antwoord', 'Het is +2');
+    click('Versturen');
+    expect(await screen.findByText('Longsword, level 1:')).toBeTruthy();
+    await screen.findAllByText('klopt.', { exact: false });
+    step('Export');
+    expect(await screen.findByRole('button', { name: /Download/ })).toBeTruthy();
   });
 
   it('says so when Claude gives no usable answer', async () => {
