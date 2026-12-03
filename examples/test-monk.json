@@ -24,6 +24,14 @@
         },
         "skills": [
           "Insight"
+        ],
+        "weapons": {
+          "other": [
+            "Longsword"
+          ]
+        },
+        "tools": [
+          "Brewer's supplies"
         ]
       }
     },

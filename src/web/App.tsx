@@ -90,7 +90,7 @@ export function App({ storage = globalThis.localStorage, loadScripts = loadOffic
       <main class="page">
         {step === 1 && <SketchStep t={t} draft={draft} onChange={setDraft} />}
         {step === 2 && <ReferenceStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} />}
-        {step === 3 && <LevelsStep t={t} draft={draft} onChange={setDraft} official={official} retry={retry} askClaude={askClaude} />}
+        {step === 3 && <LevelsStep t={t} lang={lang} draft={draft} onChange={setDraft} official={official} retry={retry} askClaude={askClaude} />}
         {step === 4 && <ExportStep t={t} draft={draft} onGoTo={go} download={download} inArtifact={inArtifact} />}
       </main>
       <footer class="pager">

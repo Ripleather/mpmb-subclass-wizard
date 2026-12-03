@@ -115,9 +115,6 @@ input.short { width: 10rem; }
 .ref-level { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
 .ref-text { white-space: pre-line; margin: 0; font-size: 0.95rem; }
 .ref > .hint { margin: 0; }
-.claude { display: grid; gap: 0.6rem; justify-items: start; margin-bottom: 0.9rem; }
-.claude-answer { width: 100%; border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.75rem 1rem; background: var(--surface); display: grid; gap: 0.4rem; justify-items: start; }
-.claude-answer ul { margin: 0; padding-left: 1.2rem; }
 .additions dl { margin: 0; display: grid; gap: 0.6rem; }
 .additions dt { font-weight: 600; }
 .additions dd { margin: 0; color: var(--muted); }
@@ -146,3 +143,21 @@ input.short { width: 10rem; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* The conversation about a feature, and its review */
+.conversation { display: grid; gap: 0.6rem; margin-top: 0.5rem; }
+.turns { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.turn { border-radius: var(--radius); padding: 0.5rem 0.75rem; max-width: 44rem; }
+.turn p { margin: 0; white-space: pre-wrap; }
+.turn .who { display: block; font-size: 0.8rem; color: var(--muted); }
+.turn.builder { background: var(--bg); justify-self: end; }
+.turn.claude { background: var(--accent-soft); }
+.conversation .field { display: grid; gap: 0.3rem; }
+.conversation > button { justify-self: start; }
+.review { border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.8rem 1rem; display: grid; gap: 0.5rem; background: var(--surface); }
+.review h3 { margin: 0; font-family: var(--serif); }
+.review > button { justify-self: start; }
+.automation { margin: 0; padding-left: 1.2rem; }
+.warning { border-left: 4px solid var(--danger); padding: 0.4rem 0.8rem; background: #fbeeed; }
+.warning ul { margin: 0.3rem 0; }
+.confirmed { color: var(--accent-ink); font-weight: 600; margin: 0; }
