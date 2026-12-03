@@ -55,7 +55,7 @@ function PartConversation({ t, lang, draft, kind, name: initial, reference, askC
     confirm: (d) => withPartNotes(d, key, { ...notes(d)!, convertedText: descriptionOf(d, kind, name)?.filter((l) => l.trim()) ?? [], confirmed: true }),
     automation: (d) => describePart(kind, partValue(d, kind, name), lang),
   };
-  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.parts.confirm} />;
+  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.parts.confirm} firstLabel={t.levels.parts.first} />;
 }
 
 /** Step 3's block for the subclass parts that are not a feature, each with its own conversation. */

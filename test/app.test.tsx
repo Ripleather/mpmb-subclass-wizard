@@ -242,7 +242,7 @@ describe('the wizard', () => {
     expect(screen.getByRole('heading', { name: 'Onderdelen van de subclass' })).toBeTruthy();
     // a new invocation, discussed on its own
     click('Nieuwe invocation');
-    type('Beschrijf de feature in je eigen woorden, in elke taal', 'Ik zie onzichtbare wezens binnen 30 ft');
+    type('Beschrijf het in je eigen woorden, in elke taal', 'Ik zie onzichtbare wezens binnen 30 ft');
     click('Versturen');
     expect(await screen.findByText('Bevestigen')).toBeTruthy();
     expect(prompts[0]).toContain('a new eldritch invocation (new)');

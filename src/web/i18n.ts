@@ -103,6 +103,7 @@ const en = {
       from: (feature: string) => `from the feature ${feature}`,
       confirmed: 'confirmed',
       confirm: 'Confirm',
+      first: 'Describe it in your own words, in any language',
       add: { pacts: 'New pact boon', invocations: 'New invocation', newSpells: 'New spell', companionTemplates: 'New companion rules' },
     },
     conv: {
@@ -259,6 +260,7 @@ const nl: Texts = {
       from: (feature) => `uit de feature ${feature}`,
       confirmed: 'bevestigd',
       confirm: 'Bevestigen',
+      first: 'Beschrijf het in je eigen woorden, in elke taal',
       add: { pacts: 'Nieuwe pact boon', invocations: 'Nieuwe invocation', newSpells: 'Nieuwe spell', companionTemplates: 'Nieuwe companion-regels' },
     },
     conv: {

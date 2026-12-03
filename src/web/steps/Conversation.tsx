@@ -29,7 +29,7 @@ type Busy = 'talking' | 'converting' | 'checking' | null;
  * The conversation with Claude about one thing in the design, in two phases, and its review once it is set up.
  * The draft and the adapter are read through refs, since answers arrive after other changes.
  */
-export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string }) {
+export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel, firstLabel }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string; firstLabel?: string }) {
   const c = t.levels.conv;
   const latest = useRef(draft);
   latest.current = draft;
@@ -147,7 +147,7 @@ export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLa
         </div>
       )}
       <label class="field">
-        <span>{turns.length ? c.answer : c.first}</span>
+        <span>{turns.length ? c.answer : firstLabel ?? c.first}</span>
         <textarea rows={turns.length ? 3 : 5} value={message} onInput={(e) => setMessage((e.currentTarget as HTMLTextAreaElement).value)} disabled={!!busy} />
       </label>
       <button type="button" class="primary" disabled={!message.trim() || !!busy} onClick={send}>
