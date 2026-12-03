@@ -3,9 +3,11 @@
 // capability, and reads the official content from files published with it. Elsewhere it uses the browser directly.
 import { downloadFile } from './download.js';
 import { loadOfficialScripts, type OfficialSubclass } from '../wizard/official.js';
+import { sheetData, type SheetData } from '../calc/sheetData.js';
 
 /** The official subclasses, extracted at build time from the same releases the tests use, published next to the wizard. */
 export const ARTIFACT_CONTENT = 'content/official.json';
+export const ARTIFACT_ATTACK_DATA = 'content/attack-data.json';
 
 type Sample = ((input: string, opts?: { modelTier?: 'quick' | 'default' | 'complex'; signal?: AbortSignal }) => Promise<{ text: string; truncated?: boolean }>) & object;
 type Downloads = { save: (r: { filename: string; data: string }) => Promise<{ status: string }> };
@@ -18,6 +20,8 @@ export interface Platform {
   loadScripts: () => Promise<string[]>;
   /** Ready-made list of official subclasses; set where the wizard cannot read the sources itself. */
   loadOfficial: (() => Promise<OfficialSubclass[]>) | null;
+  /** The attack calculator's data, to check examples of own attack code. */
+  loadAttackData: () => Promise<SheetData>;
   /** Asks Claude on the viewer's own plan; null when this place cannot. */
   askClaude: ((prompt: string) => Promise<string>) | null;
 }
@@ -44,11 +48,13 @@ export async function detectPlatform(): Promise<Platform> {
       },
       loadScripts: () => loadOfficialScripts(),
       loadOfficial: null,
+      loadAttackData: () => loadOfficialScripts().then((scripts) => sheetData(scripts)),
       askClaude: null,
     };
   }
   const [sample, downloads] = (await Promise.all([rt.use('sample'), rt.use('downloads')])) as [Sample | null, Downloads | null];
   let content: Promise<OfficialSubclass[]> | null = null;
+  let attackData: Promise<SheetData> | null = null;
   return {
     inArtifact: true,
     download: async (fileName, content) => {
@@ -71,6 +77,16 @@ export async function detectPlatform(): Promise<Platform> {
         })
         .catch((e) => {
           content = null;
+          throw e;
+        })),
+    loadAttackData: () =>
+      (attackData ??= fetch(ARTIFACT_ATTACK_DATA)
+        .then((res) => {
+          if (!res.ok) throw new Error(`${ARTIFACT_ATTACK_DATA}: HTTP ${res.status}`);
+          return res.json() as Promise<SheetData>;
+        })
+        .catch((e) => {
+          attackData = null;
           throw e;
         })),
     askClaude: sample ? async (prompt) => (await sample(prompt, { modelTier: 'default' })).text : null,

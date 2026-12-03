@@ -84,7 +84,8 @@ describe('checking the examples of own attack code', () => {
     const spark = d.invocations.find((i: any) => i.name === 'Test Spark');
     spark.code.atkCalc.examples = [{ attack: 'Eldritch Blast', level: 5, scores: { Cha: 16 }, spells: ['eldritch blast'], choices: ['Test Spark'], expect: { damageBonusChange: 2 } }];
     const design = SubclassDesignSchema.parse(d);
-    const [r] = checkAttackExamples(design, base);
+    // the fixture's Test Gift has examples too; this test is about the invocation
+    const r = checkAttackExamples(design, base).find((x) => x.owner === 'Test Spark')!;
     expect(r.owner).toBe('Test Spark');
     expect(r.problems).toEqual([]);
     expect(visible(r.after)).toEqual(sheetRow(design, r.example));

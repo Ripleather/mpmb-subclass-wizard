@@ -3,6 +3,8 @@
 import { SubclassDesignSchema, type SubclassDesign } from '../design.js';
 import { CLASS_FRAMES, type ClassKey } from '../classes.js';
 import { readDesign, renderMpmb, DESIGN_MARKER } from '../render/mpmb.js';
+import { attackCodeWithoutExamples, checkAttackExamples, hasAttackCode } from '../calc/examples.js';
+import type { SheetData } from '../calc/sheetData.js';
 
 /** Same shape as a design, but fields may still be empty or missing. */
 export type Draft = SubclassDesign;
@@ -24,7 +26,24 @@ export type Problem =
   | { step: StepNumber; code: 'nameMissing' | 'sourceNameMissing' | 'abbreviationMissing' | 'abbreviationInvalid' | 'noFeatures' }
   | { step: StepNumber; code: 'featureNameMissing'; level: number; position: number }
   | { step: StepNumber; code: 'featureTextMissing'; level: number; feature: string }
-  | { step: StepNumber; code: 'other'; where: string; message: string };
+  | { step: StepNumber; code: 'other'; where: string; message: string }
+  | { step: StepNumber; code: 'examplesLoading' | 'examplesUnavailable' }
+  | { step: StepNumber; code: 'attackCodeUnchecked'; owner: string; hook: string }
+  | { step: StepNumber; code: 'exampleFails'; owner: string; attack: string; level: number };
+
+/** The attack calculator's data, which the check of own attack code needs. */
+export type AttackDataState = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; data: SheetData };
+
+/** Own attack code must have examples, and each must match what the code does (decided 2 December 2026). */
+export function codeProblems(design: SubclassDesign, attack: AttackDataState): Problem[] {
+  if (!hasAttackCode(design)) return [];
+  if (attack.state === 'loading') return [{ step: 3, code: 'examplesLoading' }];
+  if (attack.state === 'failed') return [{ step: 3, code: 'examplesUnavailable' }];
+  return [
+    ...attackCodeWithoutExamples(design).map((o): Problem => ({ step: 3, code: 'attackCodeUnchecked', owner: o.owner, hook: o.hook })),
+    ...checkAttackExamples(design, attack.data).filter((r) => !r.ok).map((r): Problem => ({ step: 3, code: 'exampleFails', owner: r.owner, attack: r.example.attack, level: r.example.level })),
+  ];
+}
 
 const STEP_OF_FIELD: Record<string, StepNumber> = {
   schemaVersion: 1, edition: 1, className: 1, name: 1, concept: 1, source: 1,
@@ -77,10 +96,12 @@ export function problems(draft: Draft): Problem[] {
 export type ExportResult = { ok: true; fileName: string; content: string } | { ok: false; problems: Problem[] };
 
 /** The MPMB script for the draft, with the design inside it so the wizard can reopen the file. */
-export function exportScript(draft: Draft, today = new Date()): ExportResult {
+export function exportScript(draft: Draft, today = new Date(), attack?: AttackDataState): ExportResult {
   const found = problems(draft);
   if (found.length) return { ok: false, problems: found };
   const design = SubclassDesignSchema.parse(cleanDraft(draft));
+  const code = attack ? codeProblems(design, attack) : [];
+  if (code.length) return { ok: false, problems: code };
   const fileName = `${CLASS_FRAMES[design.className].name} - ${design.name}.js`.replace(/[\\/:*?"<>|]/g, '_');
   return { ok: true, fileName, content: renderMpmb(design, today) };
 }

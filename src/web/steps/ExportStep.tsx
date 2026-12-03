@@ -1,16 +1,16 @@
 import { useState } from 'preact/hooks';
 import { CLASS_FRAMES } from '../../classes.js';
-import { exportScript, type Draft, type StepNumber } from '../../wizard/draft.js';
+import { exportScript, type AttackDataState, type Draft, type StepNumber } from '../../wizard/draft.js';
 import type { Texts } from '../i18n.js';
 import type { Platform } from '../platform.js';
 
 export const ISSUES_URL = 'https://github.com/Ripleather/mpmb-subclass-wizard/issues/new';
 
-export function ExportStep({ t, draft, onGoTo, download, inArtifact = false }: { t: Texts; draft: Draft; onGoTo: (s: StepNumber) => void; download: Platform['download']; inArtifact?: boolean }) {
+export function ExportStep({ t, draft, onGoTo, download, inArtifact = false, attack, retryAttack }: { t: Texts; draft: Draft; onGoTo: (s: StepNumber) => void; download: Platform['download']; inArtifact?: boolean; attack: AttackDataState; retryAttack: () => void }) {
   const x = t.export;
   const [done, setDone] = useState<string | null>(null);
   const [failed, setFailed] = useState<'declined' | 'error' | null>(null);
-  const result = exportScript(draft);
+  const result = exportScript(draft, undefined, attack);
 
   if (!result.ok) {
     const steps = [...new Set(result.problems.map((p) => p.step))];
@@ -31,6 +31,11 @@ export function ExportStep({ t, draft, onGoTo, download, inArtifact = false }: {
             <button type="button" onClick={() => onGoTo(s)}>
               {x.goTo(t.steps[s])}
             </button>
+            {result.problems.some((p) => p.code === 'examplesUnavailable') && s === 3 && (
+              <button type="button" onClick={retryAttack}>
+                {x.retryExamples}
+              </button>
+            )}
           </div>
         ))}
       </section>

@@ -12,6 +12,9 @@ export const OFFICIAL_SOURCES = {
     files: [
       'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsClasses.js',
       'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsSources.js',
+      // weapons and spells, for the attack calculator
+      'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsGear.js',
+      'https://raw.githubusercontent.com/morepurplemorebetter/MPMBs-Character-Record-Sheet/v14.2.0/_variables/ListsSpells.js',
     ],
   },
   wotc: {

@@ -87,7 +87,29 @@
       "code": {
         "atkAdd": {
           "code": "if (v.WeaponName == \"eldritch blast\") {\n\tfields.Description += (fields.Description ? \"; \" : \"\") + \"Target glows (Test Gift)\";\n}",
-          "explanation": "My Eldritch Blast makes its target glow"
+          "explanation": "My Eldritch Blast makes its target glow",
+          "examples": [
+            {
+              "attack": "Eldritch Blast",
+              "level": 1,
+              "scores": {
+                "Cha": 16
+              },
+              "spells": [
+                "eldritch blast"
+              ],
+              "expect": {
+                "description": "Target glows (Test Gift)"
+              }
+            },
+            {
+              "attack": "Longsword",
+              "level": 1,
+              "expect": {
+                "unchanged": true
+              }
+            }
+          ]
         },
         "spellList": {
           "code": "if (spName == \"warlock\" && spType.indexOf(\"bonus\") == -1) spList.extraspells = spList.extraspells.concat([\"bless\"]);",
@@ -718,7 +740,25 @@
       "code": {
         "atkCalc": {
           "code": "if (v.WeaponName == \"eldritch blast\") output.extraDmg += 2;",
-          "explanation": "My Eldritch Blast deals 2 extra damage"
+          "explanation": "My Eldritch Blast deals 2 extra damage",
+          "examples": [
+            {
+              "attack": "Eldritch Blast",
+              "level": 5,
+              "scores": {
+                "Cha": 16
+              },
+              "spells": [
+                "eldritch blast"
+              ],
+              "choices": [
+                "Test Spark"
+              ],
+              "expect": {
+                "damageBonusChange": 2
+              }
+            }
+          ]
         }
       },
       "spellChoices": [
