@@ -22,6 +22,8 @@ export interface ConversationAdapter {
   edited: (d: Draft) => boolean;
   checkPrompt: (d: Draft) => string;
   confirm: (d: Draft) => Draft;
+  /** After the builder confirmed: e.g. the balance assessment from this level on. */
+  afterConfirm?: (d: Draft) => void;
   automation: (d: Draft) => string[];
 }
 
@@ -109,7 +111,9 @@ export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLa
       }
     }
     setDifferences(null);
-    onChange(a.current.confirm(latest.current));
+    const next = a.current.confirm(latest.current);
+    onChange(next);
+    a.current.afterConfirm?.(next);
   };
 
   const converted = adapter.converted(draft);

@@ -8,7 +8,7 @@ import { Conversation, type ConversationAdapter } from './Conversation.js';
 import { examplesOf, type ExamplesView } from '../../wizard/examplesView.js';
 
 /** The conversation about one subclass part; `name` is undefined for a new item of a list until Claude has set it up. */
-function PartConversation({ t, lang, draft, kind, name: initial, reference, askClaude, onChange, onNamed, examples = null }: {
+function PartConversation({ t, lang, draft, kind, name: initial, reference, askClaude, onChange, onNamed, examples = null, onConfirmed }: {
   t: Texts;
   lang: Lang;
   draft: Draft;
@@ -19,6 +19,7 @@ function PartConversation({ t, lang, draft, kind, name: initial, reference, askC
   onChange: (d: Draft) => void;
   onNamed: (name: string) => void;
   examples?: ExamplesView | null;
+  onConfirmed?: (d: Draft) => void;
 }) {
   const [name, setName] = useState(initial);
   const key = partKey(kind, name);
@@ -55,13 +56,14 @@ function PartConversation({ t, lang, draft, kind, name: initial, reference, askC
       return checkPromptFor([subclassLine(d)], description, automation, notes(d)?.turns ?? []);
     },
     confirm: (d) => withPartNotes(d, key, { ...notes(d)!, convertedText: descriptionOf(d, kind, name)?.filter((l) => l.trim()) ?? [], confirmed: true }),
+    afterConfirm: (d) => onConfirmed?.(d),
     automation: (d) => describePart(kind, partValue(d, kind, name), lang),
   };
   return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.parts.confirm} firstLabel={t.levels.parts.first} examples={name && (kind === 'pacts' || kind === 'invocations') ? examplesOf(examples, name) : null} />;
 }
 
 /** Step 3's block for the subclass parts that are not a feature, each with its own conversation. */
-export function PartsBlock({ t, lang, draft, reference, askClaude, onChange, examples = null }: {
+export function PartsBlock({ t, lang, draft, reference, askClaude, onChange, examples = null, onConfirmed }: {
   t: Texts;
   lang: Lang;
   draft: Draft;
@@ -69,6 +71,8 @@ export function PartsBlock({ t, lang, draft, reference, askClaude, onChange, exa
   askClaude: (p: string) => Promise<string>;
   onChange: (d: Draft) => void;
   examples?: ExamplesView | null;
+  /** A part was confirmed: it counts at every level, so all levels are assessed again. */
+  onConfirmed?: (d: Draft) => void;
 }) {
   const l = t.levels;
   const p = l.parts;
@@ -91,7 +95,7 @@ export function PartsBlock({ t, lang, draft, reference, askClaude, onChange, exa
             <span class="visually-hidden">: {summary}</span>
           </button>
         </div>
-        {open === k && <PartConversation t={t} lang={lang} draft={draft} kind={kind} name={name} reference={reference} askClaude={askClaude} onChange={onChange} onNamed={(n) => setOpen(partKey(kind, n))} examples={examples} />}
+        {open === k && <PartConversation t={t} lang={lang} draft={draft} kind={kind} name={name} reference={reference} askClaude={askClaude} onChange={onChange} onNamed={(n) => setOpen(partKey(kind, n))} examples={examples} onConfirmed={onConfirmed} />}
       </li>
     );
   };
@@ -112,7 +116,7 @@ export function PartsBlock({ t, lang, draft, reference, askClaude, onChange, exa
                 <button type="button" class="link" aria-expanded={open === `${kind}:+`} onClick={() => toggle(`${kind}:+`)}>
                   {open === `${kind}:+` ? p.close : p.add[kind]}
                 </button>
-                {open === `${kind}:+` && <PartConversation t={t} lang={lang} draft={draft} kind={kind} reference={reference} askClaude={askClaude} onChange={onChange} onNamed={(n) => setOpen(partKey(kind, n))} />}
+                {open === `${kind}:+` && <PartConversation t={t} lang={lang} draft={draft} kind={kind} reference={reference} askClaude={askClaude} onChange={onChange} onNamed={(n) => setOpen(partKey(kind, n))} onConfirmed={onConfirmed} />}
               </li>
             )}
           </ul>

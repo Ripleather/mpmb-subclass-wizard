@@ -134,6 +134,20 @@ const en = {
         }
       },
     },
+    balance: {
+      busy: (from: number) => `Claude is assessing the balance from level ${from} on…`,
+      failed: 'The balance assessment did not work.',
+      retry: 'Try again',
+      fine: 'Balance: nothing to remark at this level.',
+      tooStrong: 'Balance: clearly too strong at this level',
+      tooWeak: 'Balance: clearly too weak at this level',
+      advice: 'Advice:',
+      yourCall: 'Feedback only; you decide.',
+      final: 'Balance over levels 1 to 20',
+      finalBusy: 'Claude is assessing the balance over levels 1 to 20…',
+      finalDone: 'Every level with a feature has been assessed.',
+      finalUnavailable: 'The balance can only be assessed inside Claude, with the published subclasses loaded.',
+    },
     conv: {
       turns: 'Conversation with Claude',
       you: 'You',
@@ -322,6 +336,20 @@ const nl: Texts = {
           case 'ability': return `De aanval gebruikt ${i.actual || 'geen ability'}; het voorbeeld verwacht ${i.expected}.`;
         }
       },
+    },
+    balance: {
+      busy: (from) => `Claude beoordeelt de balans vanaf level ${from}…`,
+      failed: 'De balansbeoordeling lukte niet.',
+      retry: 'Opnieuw proberen',
+      fine: 'Balans: geen opmerkingen op dit level.',
+      tooStrong: 'Balans: duidelijk te sterk op dit level',
+      tooWeak: 'Balans: duidelijk te zwak op dit level',
+      advice: 'Advies:',
+      yourCall: 'Alleen feedback; jij beslist.',
+      final: 'Balans over level 1 tot en met 20',
+      finalBusy: 'Claude beoordeelt de balans over level 1 tot en met 20…',
+      finalDone: 'Elk level met een feature is beoordeeld.',
+      finalUnavailable: 'De balans kan alleen binnen Claude worden beoordeeld, met de gepubliceerde subclasses geladen.',
     },
     conv: {
       turns: 'Gesprek met Claude',

@@ -917,6 +917,23 @@ export const SubclassDesignSchema = z
      * The sheet does not use them.
      */
     wizardParts: z.record(FeatureWizardSchema.extend({ origin: z.string().optional() })).optional(),
+    /**
+     * The wizard's balance feedback per class level (never binding), with the design up to that level as it was
+     * assessed: feedback whose basis no longer matches is out of date. The sheet does not use it.
+     */
+    wizardBalance: z
+      .array(z.object({
+        level: z.number().int().min(1).max(20),
+        verdict: z.enum(['too strong', 'too weak', 'fine']),
+        /** In the builder's language; empty when the verdict is fine. */
+        feedback: z.string(),
+        /** The published subclasses it compares with, and what they do at that level. */
+        comparisons: z.array(z.string()),
+        advice: z.string(),
+        /** A fingerprint of the design up to this level, as it was assessed. */
+        basis: z.string(),
+      }))
+      .optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];

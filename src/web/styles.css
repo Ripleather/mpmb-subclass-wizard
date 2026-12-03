@@ -175,3 +175,11 @@ input.short { width: 10rem; }
 .example.good strong { color: var(--accent-ink); }
 .example.bad strong, .example.bad { color: var(--danger); }
 .example.bad .hint { color: var(--muted); }
+
+/* Balance feedback: never binding */
+.balance { margin: 0.6rem 0 0; padding: 0.5rem 0.8rem; border-radius: var(--radius); }
+.balance.fine { color: var(--muted); padding: 0; }
+.balance.strong, .balance.weak { border-left: 4px solid var(--danger); background: #fbeeed; }
+.balance.weak { border-left-color: var(--accent); background: var(--accent-soft); }
+.balance p { margin: 0.2rem 0; }
+.balance-verdict { font-weight: 600; }
