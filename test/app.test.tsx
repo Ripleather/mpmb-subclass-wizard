@@ -159,11 +159,30 @@ describe('the wizard', () => {
     }
   });
 
-  it('lets Claude write the sheet text from the builder\'s own words, and takes it over only on request', async () => {
+  it('talks a feature through with Claude, sets it up for the sheet, and lets the builder review and confirm it', async () => {
     const prompts: string[] = [];
+    let talks = 0;
     const askClaude = async (p: string) => {
       prompts.push(p);
-      return 'Here you go: {"lines": ["As a bonus action, I can curse one creature I can see within 30 ft", "The curse lasts 1 minute"], "questions": ["Hoe vaak mag je dit per rust?"]}';
+      if (p.includes('Your part in this conversation')) {
+        talks++;
+        return talks === 1
+          ? '{"reply": "Hoe vaak mag je dit doen, en wanneer komt het terug?", "ready": false}'
+          : '{"reply": "Als bonus action vervloek je een wezen binnen 30 ft voor 1 minuut, proficiency bonus keer per long rest. Je wapenaanvallen doen dan 1d6 extra necrotic damage tegen dat wezen.", "ready": true}';
+      }
+      if (p.includes('You turn a conversation')) {
+        return JSON.stringify({
+          feature: {
+            name: 'Coven Curse', level: 1,
+            description: ['As a bonus action, I can curse a creature I can see within 30 ft for 1 minute', 'My weapon attacks deal +1d6 necrotic damage to the cursed creature'],
+            mechanics: { action: 'bonus action', uses: { count: 'proficiency bonus', recovery: 'long rest' }, attackEffects: [{ attacks: 'weapons', note: '+1d6 necrotic vs. cursed target' }] },
+          },
+          parts: {},
+          questions: [],
+        });
+      }
+      if (p.includes('edited the sheet text')) return '{"differences": ["De tekst noemt 1d8, de sheet rekent met 1d6."]}';
+      return 'unexpected';
     };
     setup({ askClaude, lang: 'nl' });
     click(/Nieuwe subclass maken/);
@@ -171,15 +190,34 @@ describe('the wizard', () => {
     step('Per level');
     fireEvent.click(screen.getAllByRole('button', { name: 'Feature toevoegen' })[0]);
     type('Naam van de feature', 'Coven Curse');
-    type('Beschrijving', 'Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
-    click('Laat Claude de sheettekst schrijven');
-    expect(await screen.findByText('Hoe vaak mag je dit per rust?')).toBeTruthy();
-    expect(prompts[0]).toContain('Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
-    expect(prompts[0]).toContain('Feature at level 1: Coven Curse');
-    // Nothing changes until the builder takes it over
-    expect((screen.getByLabelText('Beschrijving') as HTMLTextAreaElement).value).toBe('Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang');
-    click('Deze tekst overnemen');
-    expect((screen.getByLabelText('Beschrijving') as HTMLTextAreaElement).value).toBe('As a bonus action, I can curse one creature I can see within 30 ft\nThe curse lasts 1 minute');
+    type('Beschrijf de feature in je eigen woorden, in elke taal', 'Als bonus action vervloek ik een wezen binnen 30 ft, 1 minuut lang. Mijn wapens doen dan extra necrotic damage.');
+    click('Versturen');
+    expect(await screen.findByText('Hoe vaak mag je dit doen, en wanneer komt het terug?')).toBeTruthy();
+    expect(prompts[0]).toContain('Builder: Als bonus action vervloek ik een wezen');
+    expect(prompts[0]).toContain('level 1, "Coven Curse"');
+    type('Je antwoord', 'Proficiency bonus keer per long rest, 1d6 necrotic');
+    click('Versturen');
+    // Claude is ready, so the wizard sets the feature up with the full schema
+    expect(await screen.findByText('Deze feature bevestigen')).toBeTruthy();
+    expect(prompts[2]).toContain('export const FeatureSchema');
+    expect(prompts[2]).toContain('Builder: Proficiency bonus keer per long rest, 1d6 necrotic');
+    const sheetText = screen.getByLabelText('Tekst op de sheet (Engels)') as HTMLTextAreaElement;
+    expect(sheetText.value).toBe('As a bonus action, I can curse a creature I can see within 30 ft for 1 minute\nMy weapon attacks deal +1d6 necrotic damage to the cursed creature');
+    const automation = screen.getByText('Wat de sheet automatisch doet').nextElementSibling!.textContent;
+    expect(automation).toContain('Staat bij de bonus actions op pagina 1.');
+    expect(automation).toContain('Gebruik: je proficiency bonus per long rest (Limited Features).');
+    expect(automation).toContain('Aanvallen (wapens): notitie "+1d6 necrotic vs. cursed target".');
+    // Unchanged text: confirming asks Claude nothing
+    click('Deze feature bevestigen');
+    expect(await screen.findByText('Bevestigd.')).toBeTruthy();
+    expect(prompts).toHaveLength(3);
+    // An edit takes the confirmation away; confirming then has Claude compare the text with the automation
+    type('Tekst op de sheet (Engels)', 'As a bonus action, I can curse a creature I can see within 30 ft for 1 minute\nMy weapon attacks deal +1d8 necrotic damage to the cursed creature');
+    click('Deze feature bevestigen');
+    expect(await screen.findByText('De tekst noemt 1d8, de sheet rekent met 1d6.')).toBeTruthy();
+    expect(prompts[3]).toContain('+1d8 necrotic damage');
+    click('Toch bevestigen');
+    expect(await screen.findByText('Bevestigd.')).toBeTruthy();
   });
 
   it('says so when Claude gives no usable answer', async () => {
@@ -187,17 +225,18 @@ describe('the wizard', () => {
     click(/Start a new subclass/);
     step('Level by level');
     fireEvent.click(screen.getAllByRole('button', { name: 'Add a feature' })[0]);
-    type('Description', 'some text');
-    click('Let Claude write the sheet text');
+    type('Describe the feature in your own words, in any language', 'some text');
+    click('Send');
     expect((await screen.findByRole('alert')).textContent).toMatch(/no usable answer/);
   });
 
-  it('offers the Claude button only where Claude can be asked', () => {
+  it('offers the conversation only where Claude can be asked', () => {
     setup();
     click(/Start a new subclass/);
     step('Level by level');
     fireEvent.click(screen.getAllByRole('button', { name: 'Add a feature' })[0]);
-    expect(screen.queryByRole('button', { name: 'Let Claude write the sheet text' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByLabelText('Text on the sheet')).toBeTruthy();
   });
 
   it('saves as .txt inside Claude, reopens that file, and reports a cancelled download', async () => {

@@ -5,63 +5,9 @@ import { ABILITY_NAMES } from '../../design.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
-import { useState } from 'preact/hooks';
-import { CLASS_FRAMES as FRAMES } from '../../classes.js';
-import { parseRewrite, rewritePrompt, type RewriteAnswer } from '../../wizard/rewrite.js';
+import { FeatureConversation } from './FeatureConversation.js';
+import type { Lang } from '../../wizard/describe.js';
 import type { Platform } from '../platform.js';
-
-type AskState = { state: 'busy' } | { state: 'done'; answer: RewriteAnswer } | { state: 'failed' };
-
-/** Proof of step 5b: Claude rewrites the builder's text; the builder takes it over or not. */
-function ClaudeRewrite({ t, draft, feature, askClaude, onTake }: { t: Texts; draft: Draft; feature: Feature; askClaude: NonNullable<Platform['askClaude']>; onTake: (lines: string[]) => void }) {
-  const l = t.levels;
-  const [ask, setAsk] = useState<AskState | null>(null);
-  const text = feature.description.join('\n').trim();
-  const run = async () => {
-    setAsk({ state: 'busy' });
-    try {
-      const answer = parseRewrite(
-        await askClaude(rewritePrompt({ className: FRAMES[draft.className].name, subclassName: draft.name, level: feature.level, featureName: feature.name, text })),
-      );
-      setAsk(answer ? { state: 'done', answer } : { state: 'failed' });
-    } catch {
-      setAsk({ state: 'failed' });
-    }
-  };
-  return (
-    <div class="claude">
-      <button type="button" disabled={!text || ask?.state === 'busy'} onClick={run}>
-        {ask?.state === 'busy' ? l.claudeBusy : l.claudeAsk}
-      </button>
-      {ask?.state === 'failed' && (
-        <p class="error" role="alert">
-          {l.claudeFailed}
-        </p>
-      )}
-      {ask?.state === 'done' && (
-        <div class="claude-answer" role="status">
-          <p class="ref-title">{l.claudeLines}</p>
-          <p class="ref-text" lang="en">
-            {ask.answer.lines.join('\n')}
-          </p>
-          {ask.answer.questions.length > 0 && (
-            <>
-              <p class="ref-title">{l.claudeQuestions}</p>
-              <ul>
-                {ask.answer.questions.map((q, i) => (
-                  <li key={i}>{q}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <button type="button" class="primary" onClick={() => { onTake(ask.answer.lines); setAsk(null); }}>
-            {l.claudeTake}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Parts of a feature this step does not edit yet; they stay in the design untouched. */
 function extras(f: Feature, t: Texts): string[] {
@@ -81,7 +27,7 @@ function extras(f: Feature, t: Texts): string[] {
   ];
 }
 
-export function LevelsStep({ t, draft, onChange, official, retry, askClaude = null }: { t: Texts; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude'] }) {
+export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, askClaude = null }: { t: Texts; lang?: Lang; draft: Draft; onChange: (d: Draft) => void; official: Official; retry: () => void; askClaude?: Platform['askClaude'] }) {
   const l = t.levels;
   const frameLevels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
   // The class's subclass levels, plus any other level the builder put a feature at
@@ -161,19 +107,32 @@ export function LevelsStep({ t, draft, onChange, official, retry, askClaude = nu
                       <Field label={l.featureName}>
                         {(id) => <input id={id} lang="en" value={f.name} onInput={(e) => update(index, { ...f, name: (e.currentTarget as HTMLInputElement).value })} />}
                       </Field>
-                      <Field label={askClaude ? l.textClaude : l.text} hint={askClaude ? l.textClaudeHint : l.textHint}>
-                        {(id, hintId) => (
-                          <textarea
-                            id={id}
-                            aria-describedby={hintId}
-                            lang="en"
-                            rows={5}
-                            value={f.description.join('\n')}
-                            onInput={(e) => update(index, { ...f, description: (e.currentTarget as HTMLTextAreaElement).value.split('\n') })}
-                          />
-                        )}
-                      </Field>
-                      {askClaude && <ClaudeRewrite t={t} draft={draft} feature={f} askClaude={askClaude} onTake={(lines) => update(index, { ...f, description: lines })} />}
+                      {/* Without Claude, or for a feature written before the conversation existed, the sheet text is edited here */}
+                      {(!askClaude || (!f.wizard?.convertedText && f.description.some((x) => x.trim()))) && (
+                        <Field label={l.text} hint={l.textHint}>
+                          {(id, hintId) => (
+                            <textarea
+                              id={id}
+                              aria-describedby={hintId}
+                              lang="en"
+                              rows={5}
+                              value={f.description.join('\n')}
+                              onInput={(e) => update(index, { ...f, description: (e.currentTarget as HTMLTextAreaElement).value.split('\n') })}
+                            />
+                          )}
+                        </Field>
+                      )}
+                      {askClaude && (
+                        <FeatureConversation
+                          t={t}
+                          lang={lang}
+                          draft={draft}
+                          index={index}
+                          reference={reference ? { name: reference.name, features: reference.features.filter((r) => r.level <= level) } : undefined}
+                          askClaude={askClaude}
+                          onChange={onChange}
+                        />
+                      )}
                       {kept.length > 0 && (
                         <p class="kept">
                           {l.keeps} {kept.join(', ')}

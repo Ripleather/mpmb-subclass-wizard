@@ -797,9 +797,23 @@ export const FeatureChoiceSchema = z.object({
 });
 
 /** The design of a subclass, as the wizard collects it. This is also what gets embedded in the exported .js file. */
+/**
+ * The wizard's own notes on a feature: the conversation with Claude about it and whether the builder confirmed it.
+ * The sheet does not use them; they travel in the design so a reopened file continues where the builder was.
+ */
+export const FeatureWizardSchema = z.object({
+  turns: z.array(z.object({ role: z.enum(['builder', 'claude']), text: z.string() })),
+  /** The sheet lines as Claude wrote them in the last conversion, to see whether the builder edited them since. */
+  convertedText: z.array(z.string()).optional(),
+  confirmed: z.boolean().optional(),
+});
+export type FeatureWizard = z.infer<typeof FeatureWizardSchema>;
+
 export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(1).max(20),
+  /** The wizard's notes (conversation, confirmation); not for the sheet. */
+  wizard: FeatureWizardSchema.optional(),
   description: z.array(z.string().trim().min(1)).min(1),
   /** Short text after the feature name on the sheet, the same at every level or one per class level (20 entries). */
   additional: z.union([z.string().trim().min(1), z.array(z.string()).length(20)]).optional(),
