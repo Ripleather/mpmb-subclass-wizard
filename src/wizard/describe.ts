@@ -30,7 +30,9 @@ export function describeFeature(f: Feature, lang: Lang): string[] {
   const recovery = (r: string) => ({ 'short rest': T('per short rest', 'per short rest'), 'long rest': T('per long rest', 'per long rest'), dawn: T('per dag (bij dageraad)', 'per day (at dawn)'), day: T('per dag', 'per day') })[r] ?? r;
 
   if (f.additional) out.push(T(`Achter de naam staat: ${typeof f.additional === 'string' ? f.additional : growing(f.additional)}.`, `After the name: ${typeof f.additional === 'string' ? f.additional : growing(f.additional)}.`));
-  for (const s of f.spells ?? []) out.push(T(`Geeft de spell ${s.spell} (${s.frequency}).`, `Gives the spell ${s.spell} (${s.frequency}).`));
+  for (const x of f.descriptionFromLevel ?? []) out.push(T(`Vanaf level ${x.level} staat er een andere tekst op de sheet.`, `From level ${x.level}, the sheet shows a different text.`));
+  if (f.choicesFollow) out.push(T(`De keuze volgt vanzelf de keuze bij ${f.choicesFollow}, ook als de speler die later wijzigt.`, `The choice follows the choice of ${f.choicesFollow} by itself, also when the player changes it later.`));
+  for (const s of f.spells ?? []) out.push(T(`Geeft de spell ${s.spell} (${s.frequency})${s.fromLevel ? ` vanaf level ${s.fromLevel}` : ''}.`, `Gives the spell ${s.spell} (${s.frequency})${s.fromLevel ? ` from level ${s.fromLevel}` : ''}.`));
   for (const s of f.spellChoices ?? []) out.push(T(`Laat spells kiezen: "${s.name}".`, `Lets the player choose spells: "${s.name}".`));
   for (const s of f.spellChanges ?? []) out.push(T(`Past de spell ${s.spell} aan: ${s.changes}`, `Changes the spell ${s.spell}: ${s.changes}`));
   out.push(...describeMechanics(f.mechanics, lang, amount, recovery, growing));
@@ -73,6 +75,7 @@ function describeMechanics(m: Mech | undefined, lang: Lang, amount: (c: unknown)
     ...(m.tools ?? []),
   ];
   if (profs.length) out.push(T(`Proficiency met ${profs.join(', ')}.`, `Proficiency with ${profs.join(', ')}.`));
+  if (m.expertise?.length) out.push(T(`Expertise met ${m.expertise.join(', ')}.`, `Expertise with ${m.expertise.join(', ')}.`));
   if (m.skillsText) out.push(T(`Bij de skills: ${m.skillsText}`, `With the skills: ${m.skillsText}`));
   if (m.languages?.length) out.push(T(`Talen: ${m.languages.join(', ')}.`, `Languages: ${m.languages.join(', ')}.`));
   if (m.resistances?.length) out.push(T(`Resistance tegen ${m.resistances.join(', ')}.`, `Resistance to ${m.resistances.join(', ')}.`));
@@ -97,7 +100,7 @@ function describeMechanics(m: Mech | undefined, lang: Lang, amount: (c: unknown)
   for (const a of m.attackEffects ?? []) out.push(describeAttackEffect(a, lang, amount, growing));
   for (const s of m.spellEffects ?? []) out.push(describeSpellEffect(s, lang, amount));
   for (const x of m.extraClassChoices ?? []) out.push(T(`${x.count} extra keuze(s) bij ${x.feature} (${x.className}${x.subclass ? `, ${x.subclass}` : ''}).`, `${x.count} extra pick(s) of ${x.feature} (${x.className}${x.subclass ? `, ${x.subclass}` : ''}).`));
-  for (const n of m.notes ?? []) out.push(T(`Notitie "${n.name}" ${n.onThirdPage ? 'op pagina 3' : 'op een notes-pagina'}.`, `Note "${n.name}" ${n.onThirdPage ? 'on page 3' : 'on a notes page'}.`));
+  for (const n of m.notes ?? []) out.push(T(`Notitie "${n.name}" ${n.onThirdPage ? 'op pagina 3' : 'op een notes-pagina'}${n.fromLevel ? `, vanaf level ${n.fromLevel}` : ''}.`, `Note "${n.name}" ${n.onThirdPage ? 'on page 3' : 'on a notes page'}${n.fromLevel ? `, from level ${n.fromLevel}` : ''}.`));
   return out;
 }
 

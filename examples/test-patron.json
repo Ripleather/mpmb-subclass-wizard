@@ -40,6 +40,11 @@
         {
           "spell": "Test Ward Light",
           "frequency": "at will"
+        },
+        {
+          "spell": "Clairvoyance",
+          "frequency": "once per long rest",
+          "fromLevel": 9
         }
       ],
       "mechanics": {
@@ -81,6 +86,17 @@
               "onlyIfHigher": true
             },
             "note": "Test Gift weapon"
+          }
+        ],
+        "notes": [
+          {
+            "name": "Test Gift (from 6th level)",
+            "lines": [
+              "The full text of Test Gift from 6th level, too long for the Class Features section",
+              "It appears on the 3rd page from 6th level on"
+            ],
+            "onThirdPage": true,
+            "fromLevel": 6
           }
         ]
       },
@@ -134,13 +150,23 @@
             "classSpellAttack": true
           }
         ]
-      }
+      },
+      "descriptionFromLevel": [
+        {
+          "level": 6,
+          "description": [
+            "From 6th level my patron's gift grows: a stronger test text replaces the first one",
+            "Full text from 6th level: see Notes on the 3rd page"
+          ]
+        }
+      ]
     },
     {
       "name": "Second Test Gift",
       "level": 1,
       "description": [
-        "A second feature at level 1, to test feature keys and choices"
+        "A second feature at level 1, to test feature keys and choices",
+        "Choose Dawn, Dusk or Night using the \"Choose Feature\" button above"
       ],
       "choices": [
         {
@@ -409,6 +435,60 @@
           "weight": 6
         }
       }
+    },
+    {
+      "name": "Test Echo",
+      "level": 6,
+      "description": [
+        "My path from Second Test Gift grows stronger"
+      ],
+      "choicesFollow": "Second Test Gift",
+      "choices": [
+        {
+          "name": "Dawn",
+          "description": [
+            "The dawn path deepens: I gain expertise with Persuasion"
+          ],
+          "descriptionFromLevel": [
+            {
+              "level": 10,
+              "description": [
+                "The dawn path at its height: I gain expertise with Persuasion, and allies hear me from afar"
+              ]
+            }
+          ],
+          "mechanics": {
+            "expertise": [
+              "Persuasion"
+            ]
+          }
+        },
+        {
+          "name": "Dusk",
+          "description": [
+            "The dusk path deepens: I gain expertise with Stealth"
+          ],
+          "mechanics": {
+            "expertise": [
+              "Stealth"
+            ]
+          }
+        },
+        {
+          "name": "Night",
+          "description": [
+            "The night path deepens: I gain darkvision"
+          ],
+          "mechanics": {
+            "vision": [
+              {
+                "type": "Darkvision",
+                "range": 60
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Test Step",
@@ -728,6 +808,11 @@
         {
           "spell": "Levitate",
           "frequency": "once per short rest"
+        },
+        {
+          "spell": "Locate Object",
+          "frequency": "once per long rest",
+          "fromLevel": 9
         }
       ],
       "spellChanges": [

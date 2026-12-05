@@ -233,7 +233,11 @@ export function createMpmbSim({ mpmbDir = process.env.MPMB_DIR, sheetVersion = p
     chooseClassFeatureOption(selection) {
       ctx.__sel = selection.map((x) => String(x).toLowerCase()); // the sheet's getMenu() returns menu choices in lower case
       let error = null;
-      try { run('ClassFeatureOptions(__sel);'); } catch (e) { error = String(e); }
+      // The player clicks the "Choose Feature" button: Acrobat runs its Mouse Up action with that button as event.target.
+      // The sheet then treats the choice as made at the current level, not at the level before the last level change.
+      const saved = ctx.event;
+      ctx.event = { name: 'Mouse Up', type: 'Field', target: { name: 'Class Features Menu' } };
+      try { run('ClassFeatureOptions(__sel);'); } catch (e) { error = String(e); } finally { ctx.event = saved; }
       return { error, alerts: takeAlerts(), console: takeConsole(), classFeatures: String(field('Class Features').value), extraNotes: String(field('Extra.Notes').value) };
     },
     /**
