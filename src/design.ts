@@ -296,6 +296,8 @@ export const MechanicsSchema = z
     armor: z.array(z.enum(['light', 'medium', 'heavy', 'shields'])).optional(),
     weapons: z.object({ simple: z.boolean().optional(), martial: z.boolean().optional(), other: z.array(z.string().trim().min(1)).optional() }).optional(),
     skills: z.array(z.enum(SKILLS)).optional(),
+    /** Expertise in a skill: the sheet sets proficiency and expertise (doubled proficiency bonus) for it. */
+    expertise: z.array(z.enum(SKILLS)).optional(),
     /** Skill proficiencies with a choice, as the sheet explains them, e.g. "Choose one from Arcana or History". */
     skillsText: z.string().trim().min(1).optional(),
     saves: z.array(ABILITY).optional(),
@@ -349,8 +351,17 @@ export const MechanicsSchema = z
       }))
       .min(1)
       .optional(),
-    /** Entries for the Notes section of a notes page (or of the 3rd page), e.g. a table the feature uses. */
-    notes: z.array(z.object({ name: z.string().trim().min(1), lines: z.array(z.string()).min(1), onThirdPage: z.boolean().optional() })).optional(),
+    /**
+     * Entries for the Notes section of a notes page (or of the 3rd page), e.g. a table the feature uses or a long text
+     * the Class Features section refers to ("Full text: see Notes on the 3rd page"). With fromLevel (features only), the
+     * note appears from that class level on, e.g. the text a feature gets at a later level.
+     */
+    notes: z.array(z.object({
+      name: z.string().trim().min(1),
+      lines: z.array(z.string()).min(1),
+      onThirdPage: z.boolean().optional(),
+      fromLevel: z.number().int().min(2).max(20).optional(),
+    })).optional(),
   })
   .optional();
 
@@ -469,6 +480,8 @@ export const SPELL_FREQUENCIES = {
 export const SpellGrantSchema = z.object({
   spell: z.string().trim().min(1),
   frequency: z.enum(Object.keys(SPELL_FREQUENCIES) as [keyof typeof SPELL_FREQUENCIES, ...(keyof typeof SPELL_FREQUENCIES)[]]),
+  /** The class level from which the spell is given, when that is later than its feature, option or invocation. */
+  fromLevel: z.number().int().min(2).max(20).optional(),
 });
 
 /** Spell schools, as the sheet abbreviates them. */
@@ -787,6 +800,11 @@ export type Creature = z.infer<typeof CreatureSchema>;
 export const FeatureChoiceSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
+  /**
+   * Text that replaces the description from a class level on, e.g. a feature that works differently from 6th level.
+   * Each entry holds the complete text from its level; the last entry whose level is reached is shown.
+   */
+  descriptionFromLevel: z.array(z.object({ level: z.number().int().min(2).max(20), description: z.array(z.string().trim().min(1)).min(1) })).min(1).optional(),
   spells: z.array(SpellGrantSchema).optional(),
   spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
@@ -815,6 +833,11 @@ export const FeatureSchema = z.object({
   /** The wizard's notes (conversation, confirmation); not for the sheet. */
   wizard: FeatureWizardSchema.optional(),
   description: z.array(z.string().trim().min(1)).min(1),
+  /**
+   * Text that replaces the description from a class level on, e.g. a feature that works differently from 6th level.
+   * Each entry holds the complete text from its level; the last entry whose level is reached is shown.
+   */
+  descriptionFromLevel: z.array(z.object({ level: z.number().int().min(2).max(20), description: z.array(z.string().trim().min(1)).min(1) })).min(1).optional(),
   /** Short text after the feature name on the sheet, the same at every level or one per class level (20 entries). */
   additional: z.union([z.string().trim().min(1), z.array(z.string()).length(20)]).optional(),
   spells: z.array(SpellGrantSchema).optional(),
@@ -827,6 +850,12 @@ export const FeatureSchema = z.object({
   creatures: z.array(CreatureSchema).optional(),
   /** Options the player chooses one of, with the "Choose Feature" button. */
   choices: z.array(FeatureChoiceSchema).min(2).optional(),
+  /**
+   * The name of an earlier feature of this subclass whose choice also sets the choice of this feature, e.g. an aspect
+   * chosen at 1st level that a 6th-level feature builds on. Both features have options with the same names; the
+   * sheet then selects the same option here, also when the player changes the earlier choice later.
+   */
+  choicesFollow: z.string().trim().min(1).optional(),
   /**
    * Options the player chooses several of, like maneuvers: the sheet lists the chosen ones on the 3rd page.
    * A level makes an option available from that class level on; options can also be given automatically from a level.
@@ -958,6 +987,44 @@ export const SubclassDesignSchema = z
       }
     });
     d.features.forEach((f, i) => {
+      const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, ...path], message });
+      const checkFromLevel = (xs: { level: number }[] | undefined, path: (string | number)[]) => {
+        xs?.forEach((x, j) => {
+          if (x.level <= f.level) issue([...path, j, 'level'], `${f.name} starts at level ${f.level}, so a text from level ${x.level} would never show; use a later level`);
+          if (j > 0 && x.level <= xs[j - 1].level) issue([...path, j, 'level'], 'put the levels in increasing order, each once');
+        });
+      };
+      checkFromLevel(f.descriptionFromLevel, ['descriptionFromLevel']);
+      f.choices?.forEach((c, j) => checkFromLevel(c.descriptionFromLevel, ['choices', j, 'descriptionFromLevel']));
+      f.extraChoices?.options.forEach((c, j) => checkFromLevel(c.descriptionFromLevel, ['extraChoices', 'options', j, 'descriptionFromLevel']));
+      f.mechanics?.notes?.forEach((n, j) => {
+        if (n.fromLevel !== undefined && n.fromLevel <= f.level) issue(['mechanics', 'notes', j, 'fromLevel'], `${f.name} starts at level ${f.level}; leave fromLevel out for a note from that level, or use a later level`);
+      });
+      for (const [path, m] of [
+        ...(f.choices ?? []).map((c, j) => [['choices', j], c.mechanics] as const),
+        ...(f.extraChoices?.options ?? []).map((c, j) => [['extraChoices', 'options', j], c.mechanics] as const),
+      ]) {
+        m?.notes?.forEach((n, k) => { if (n.fromLevel !== undefined) issue([...path, 'mechanics', 'notes', k, 'fromLevel'], 'a note from a later level can only belong to a feature itself, not to one of its options'); });
+      }
+      for (const [path, xs] of [
+        [['spells'], f.spells],
+        ...(f.choices ?? []).map((c, j) => [['choices', j, 'spells'], c.spells] as const),
+        ...(f.extraChoices?.options ?? []).map((c, j) => [['extraChoices', 'options', j, 'spells'], c.spells] as const),
+      ] as const) {
+        xs?.forEach((g, k) => { if (g.fromLevel !== undefined && g.fromLevel <= f.level) issue([...path, k, 'fromLevel'], `${f.name} starts at level ${f.level}; leave fromLevel out for a spell from that level, or use a later level`); });
+      }
+      if (f.choicesFollow) {
+        const src = d.features.find((x) => x.name.toLowerCase() === f.choicesFollow!.toLowerCase());
+        const mine = (f.choices ?? []).map((c) => c.name.toLowerCase()).sort();
+        const theirs = (src?.choices ?? []).map((c) => c.name.toLowerCase()).sort();
+        if (!src) issue(['choicesFollow'], `"${f.choicesFollow}" is not a feature of this subclass`);
+        else if (src === f) issue(['choicesFollow'], 'a feature cannot follow its own choice');
+        else if (!f.choices?.length) issue(['choicesFollow'], `${f.name} has no options to follow the choice of ${src.name}`);
+        else if (!src.choices?.length) issue(['choicesFollow'], `${src.name} has no options to follow`);
+        else if (src.level > f.level) issue(['choicesFollow'], `${src.name} comes at level ${src.level}, after ${f.name}; a feature can only follow an earlier or same-level choice`);
+        else if (mine.join('|') !== theirs.join('|')) issue(['choicesFollow'], `${f.name} and ${src.name} need options with the same names (${f.name}: ${mine.join(', ')}; ${src.name}: ${theirs.join(', ')})`);
+        else if (src.choicesFollow) issue(['choicesFollow'], `${src.name} follows another feature itself; let ${f.name} follow that feature directly`);
+      }
       // Choices and extra choices become attributes of the feature object, under their lowercase name
       const named = [
         ...(f.choices ?? []).map((c, j) => ({ n: c.name.toLowerCase(), path: ['features', i, 'choices', j, 'name'] })),
@@ -978,6 +1045,11 @@ export const SubclassDesignSchema = z
         if (a.level && a.level < f.level) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['features', i, 'extraChoices', 'automatic', j, 'level'], message: `${f.name} starts at level ${f.level}, so its options cannot come earlier` });
       });
     });
+    for (const key of ['pacts', 'invocations'] as const) {
+      d[key]?.forEach((x, i) => x.mechanics?.notes?.forEach((n, j) => {
+        if (n.fromLevel !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key, i, 'mechanics', 'notes', j, 'fromLevel'], message: 'a note from a later level can only belong to a feature of the subclass' });
+      }));
+    }
     const spellNames = (d.newSpells ?? []).map((s) => s.name.toLowerCase());
     spellNames.forEach((n, i) => {
       if (spellNames.indexOf(n) !== i) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['newSpells', i, 'name'], message: `spell "${n}" is defined twice` });

@@ -396,6 +396,10 @@ describe('everything together', () => {
     clean(sim.chooseClassFeatureOption(night.selection), 'choosing Night');
     const nightSeen = mechanicsOnSheet(sim, choice.name, choice.mechanics!, 20);
     expect(nightSeen, 'Night at level 20').toEqual(all(nightSeen, true));
+    // The 6th-level feature follows the choice of Second Test Gift, with its own mechanics
+    const echoNight = testPatron.features.find((f) => f.name === 'Test Echo')!.choices!.find((c) => c.name === 'Night')!;
+    const echoSeen = mechanicsOnSheet(sim, `Test Echo: ${echoNight.name}`, echoNight.mechanics!, 20);
+    expect(echoSeen, 'Test Echo: Night at level 20').toEqual(all(echoSeen, true));
 
     const owners = [...testPatron.features, ...(testPatron.pacts ?? []), ...(testPatron.invocations ?? []).filter((i) => i.prerequisites?.pact !== 'Pact of the Chain')];
     for (const o of owners.filter((x) => x.mechanics)) {

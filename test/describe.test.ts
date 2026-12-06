@@ -14,7 +14,7 @@ describe('describing what the sheet does', () => {
         ...Object.entries(f.mechanics ?? {}).map(([k, v]) => ({ mechanics: { [k]: v } })),
         ...Object.entries(f.items ?? {}).map(([k, v]) => ({ items: { [k]: v } })),
         ...Object.entries(f.code ?? {}).map(([k, v]) => ({ code: { [k]: v } })),
-        ...(['additional', 'spells', 'spellChoices', 'spellChanges', 'creatures', 'wildShapePage', 'choices', 'extraChoices'] as const).filter((k) => (f as any)[k] !== undefined).map((k) => ({ [k]: (f as any)[k] })),
+        ...(['additional', 'descriptionFromLevel', 'choicesFollow', 'spells', 'spellChoices', 'spellChanges', 'creatures', 'wildShapePage', 'choices', 'extraChoices'] as const).filter((k) => (f as any)[k] !== undefined).map((k) => ({ [k]: (f as any)[k] })),
       ];
       for (const p of parts) {
         for (const lang of ['nl', 'en'] as const) {

@@ -45,6 +45,8 @@ export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics, classLev
   if (m.weapons?.simple) out['simple weapons'] = fromOwner(p.weapon?.simple);
   if (m.weapons?.martial) out['martial weapons'] = fromOwner(p.weapon?.martial);
   for (const s of m.skills ?? []) out[`skill ${s}`] = fromOwner(p.skill?.[SKILL_ABBR[s]]);
+  // Expertise: the skill's source list carries the owner, and the sheet's expertise box for the skill is ticked
+  for (const s of m.expertise ?? []) out[`expertise ${s}`] = fromOwner(p.skill?.[SKILL_ABBR[s]]) && !!sim.evaluate(`tDoc.getField(${JSON.stringify(`${SKILL_ABBR[s]} Exp`)}) ? tDoc.getField(${JSON.stringify(`${SKILL_ABBR[s]} Exp`)}).isBoxChecked(0) : false`);
   if (m.skillsText) out['skills text'] = Object.entries(p.skill?.descrTxt ?? {}).some(([k, v]) => k.includes(owner) && v === m.skillsText);
   for (const s of m.saves ?? []) out[`save ${s}`] = fromOwner(p.save?.[s]);
   for (const t of m.tools ?? []) out[`tool ${t}`] = fromOwner(p.tool?.[t.toLowerCase()]);
@@ -88,6 +90,8 @@ export function mechanicsOnSheet(sim: any, owner: string, m: Mechanics, classLev
     out['ability scores'] = Object.values(stats.txts ?? {}).some((t: any) => Object.keys(t).some((k) => k.includes(owner)));
   }
   for (const n of m.notes ?? []) {
+    // A note from a later level is checked only once that level is reached
+    if (n.fromLevel && classLevel !== undefined && classLevel < n.fromLevel) continue;
     const fld = Object.entries(fields).find(([k, v]) => (n.onThirdPage ? k === 'Extra.Notes' : /Notes\.(Left|Right)$/.test(k)) && String(v).includes(`#◆ ${n.name}#`));
     out[`note ${n.name}`] = !!fld;
   }

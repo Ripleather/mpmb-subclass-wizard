@@ -123,8 +123,10 @@ describe('the wizard', () => {
     expect(refs[0].textContent).toMatch(/Star Map level 2/);
     expect(refs[0].textContent).toMatch(/Starry Form level 2/);
     expect(refs[3].textContent).toMatch(/Full of Stars level 14/);
-    const choices = testPatron.features.find((f) => f.choices)!.choices!.length;
-    expect(screen.getByText(`Also has, kept as it is: ${choices} choices`)).toBeTruthy();
+    // Each feature with options keeps them; the test warlock has two such features with three options each
+    const withChoices = testPatron.features.filter((f) => f.choices);
+    expect(withChoices.map((f) => f.choices!.length)).toEqual([3, 3]);
+    expect(screen.getAllByText('Also has, kept as it is: 3 choices')).toHaveLength(2);
     // A feature's creatures stay in the design as they are
     expect(screen.getByText(/Also has, kept as it is: .*1 creature, items and feats$/)).toBeTruthy();
     expect(screen.getByText(testPatron.companionTemplates!.map((t) => t.name).join(', '))).toBeTruthy();

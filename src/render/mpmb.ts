@@ -114,7 +114,9 @@ function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined,
   const fixed = (spells ?? []).map((g) => {
     const name = g.spell.toLowerCase();
     const col = SPELL_FREQUENCIES[g.frequency];
-    return `${indent}	{ name : ${str(owner)}, spells : [${str(name)}], selection : [${str(name)}]${col ? `, firstCol : ${str(col)}` : ''} }`;
+    // From a later level: no spell (times 0) before that class level
+    const times = g.fromLevel ? `, times : [${Array.from({ length: 20 }, (_, i) => (i + 1 < g.fromLevel! ? 0 : 1)).join(', ')}]` : '';
+    return `${indent}	{ name : ${str(owner)}, spells : [${str(name)}], selection : [${str(name)}]${times}${col ? `, firstCol : ${str(col)}` : ''} }`;
   });
   const picks = (choices ?? []).map((c) => {
     const col = c.frequency ? SPELL_FREQUENCIES[c.frequency] : null;
@@ -200,6 +202,9 @@ function charAddMod(x: NonNullable<Mechanics['modifiers']>[number]): string {
 }
 
 /** The sheet attributes for the everyday mechanics of a feature, pact or invocation. */
+type Note = NonNullable<Mechanics['notes']>[number];
+const toNotesPage = (notes: Note[]) => `[${notes.map((n) => `{ name : ${str(n.name)}, note : [${n.lines.map(str).join(', ')}]${n.onThirdPage ? ', page3notes : true' : ''} }`).join(', ')}]`;
+
 function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   if (!m) return [];
   const out: string[] = [];
@@ -228,7 +233,10 @@ function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   }
   if (m.armor?.length) line('armorProfs', `[${(['light', 'medium', 'heavy', 'shields'] as const).map((a) => m.armor!.includes(a)).join(', ')}]`);
   if (m.weapons) line('weaponProfs', `[${!!m.weapons.simple}, ${!!m.weapons.martial}${m.weapons.other?.length ? `, ${list(m.weapons.other)}` : ''}]`);
-  if (m.skills?.length) line('skills', list(m.skills));
+  // Expertise is MPMB's [skill, "full"]: proficiency and expertise in one
+  const expert = new Set(m.expertise ?? []);
+  const skills = [...(m.skills ?? []).filter((x) => !expert.has(x)).map(str), ...[...expert].map((x) => `[${str(x)}, "full"]`)];
+  if (skills.length) line('skills', `[${skills.join(', ')}]`);
   if (m.skillsText) line('skillstxt', str(m.skillsText));
   if (m.saves?.length) line('saves', list(m.saves));
   if (m.tools?.length) line('toolProfs', list(m.tools));
@@ -259,9 +267,8 @@ function mechanicsLines(m: Mechanics | undefined, indent: string): string[] {
   if (m.extraClassChoices?.length) {
     line('bonusClassExtrachoices', `[${m.extraClassChoices.map((x) => `{ "class" : ${str(x.className)}, ${x.subclass ? `subclass : ${str(x.subclass.toLowerCase())}, ` : ''}feature : ${str(x.feature.toLowerCase())}, bonus : ${x.count} }`).join(', ')}]`);
   }
-  if (m.notes?.length) {
-    line('toNotesPage', `[${m.notes.map((n) => `{ name : ${str(n.name)}, note : ${list(n.lines)}${n.onThirdPage ? ', page3notes : true' : ''} }`).join(', ')}]`);
-  }
+  const notes = (m.notes ?? []).filter((n) => n.fromLevel === undefined);
+  if (notes.length) line('toNotesPage', toNotesPage(notes));
   return out;
 }
 
@@ -736,6 +743,26 @@ function newSpellLines(s: NewSpell, src: string): string[] {
 const descLines = (lines: string[], indent: string) => [`${indent}description : desc([`, lines.map((l) => `${indent}\t${str(l)}`).join(',\n'), `${indent}])`];
 
 /**
+ * The description of a feature or option. With text from later levels, MPMB's description per class level (one per
+ * level 1-20): the sheet shows the text of the current level and replaces it when the level changes.
+ */
+function descriptionLines(base: string[], fromLevel: { level: number; description: string[] }[] | undefined, extra: string[], indent: string): string[] {
+  if (!fromLevel?.length) return descLines([...base, ...extra], indent);
+  const stages = [{ level: 1, description: base }, ...fromLevel];
+  const block = (lines: string[]) => [`${indent}\t\tdesc([`, [...lines, ...extra].map((l) => `${indent}\t\t\t${str(l)}`).join(',\n'), `${indent}\t\t])`];
+  return [
+    `${indent}// One text per class level: ${stages.map((x) => `from ${x.level}`).join(', ')}`,
+    `${indent}description : (function () {`,
+    `${indent}\tvar d = [`,
+    stages.map((x) => block(x.description).join('\n')).join(',\n'),
+    `${indent}\t];`,
+    `${indent}\tvar from = [${stages.map((x) => x.level).join(', ')}];`,
+    `${indent}\treturn levels.map(function (n) { var t = d[0]; for (var i = 0; i < from.length; i++) if (n >= from[i]) t = d[i]; return t; });`,
+    `${indent}})()`,
+  ];
+}
+
+/**
  * A druid already has a Wild Shape feature that sets the Wild Shape page, and when two features do, the sheet does not
  * reliably pick the subclass's one. So a druid subclass replaces the class's Wild Shape feature, as the official
  * Circle of the Moon does: a copy of it, made in the sheet, with the subclass's uses, duration and limitations from
@@ -784,9 +811,13 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
   const features = design.features
     .map((f, i) => {
       const choiceNames = (f.choices ?? []).map((c) => c.name);
-      const howToChoose = choiceNames.length
+      // The line that tells how to choose, unless the text already says it
+      const saysHow = [...f.description, ...(f.descriptionFromLevel ?? []).flatMap((x) => x.description)].some((l) => /"Choose Feature" button/i.test(l));
+      const howToChoose = choiceNames.length && !saysHow
         ? [`Choose ${choiceNames.slice(0, -1).join(', ')} or ${choiceNames[choiceNames.length - 1]} using the "Choose Feature" button above`]
         : [];
+      // Later features that follow this feature's choice (MPMB choiceDependencies)
+      const followers = design.features.map((g, j) => (g.choicesFollow?.toLowerCase() === f.name.toLowerCase() ? keys[j] : null)).filter((k): k is string => !!k);
       const lines = [
         `\t\t${str(keys[i])} : {`,
         `\t\t\tname : ${str(f.name)},`,
@@ -810,6 +841,7 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
             ]
           : []),
         ...(choiceNames.length ? [`\t\t\tchoices : [${choiceNames.map(str).join(', ')}],`] : []),
+        ...(followers.length ? [`\t\t\tchoiceDependencies : [${followers.map((k) => `{ feature : ${str(k)} }`).join(', ')}],`] : []),
         ...(f.extraChoices
           ? [
               ...extraChoicesMenu(f.extraChoices),
@@ -829,29 +861,42 @@ export function renderMpmb(input: SubclassDesign, today = new Date()): string {
                 ...itemsLines(o.items, src, design.className, '\t\t\t\t'),
                 ...codeLines(o.code, '\t\t\t\t', { m: o.mechanics, className: design.className, owner: o.name }),
                 ...creaturesLines(o.creatures, src, design, '\t\t\t\t'),
-                ...descLines(o.description, '\t\t\t\t'),
+                ...descriptionLines(o.description, o.descriptionFromLevel, [], '\t\t\t\t'),
                 `\t\t\t},`,
               ]),
             ]
           : []),
         ...(f.choices ?? []).flatMap((c) => [
           `\t\t\t${str(c.name.toLowerCase())} : {`,
-          `\t\t\t\tname : ${str(c.name)},`,
+          // The sheet shows the chosen option under the name of its feature, e.g. "Witch's Aspect: Maiden"
+          `\t\t\t\tname : ${str(`${f.name}: ${c.name}`)},`,
+          // Its line in Limited Features and among the actions keeps the option's own name
+          ...(!c.mechanics?.uses?.name && (c.mechanics?.uses || c.mechanics?.action) ? [`\t\t\t\tlimfeaname : ${str(c.name)},`] : []),
           ...spellcastingBonusLines(c.name, c.spells, c.spellChoices, '\t\t\t\t'),
           ...spellChangesLines(c.spellChanges, '\t\t\t\t'),
           ...mechanicsLines(c.mechanics, '\t\t\t\t'),
         ...itemsLines(c.items, src, design.className, '\t\t\t\t'),
           ...codeLines(c.code, '\t\t\t\t', { m: c.mechanics, className: design.className, owner: c.name }),
           ...creaturesLines(c.creatures, src, design, '\t\t\t\t'),
-          ...descLines(c.description, '\t\t\t\t'),
+          ...descriptionLines(c.description, c.descriptionFromLevel, [], '\t\t\t\t'),
           `\t\t\t},`,
         ]),
-        `\t\t\tdescription : desc([`,
-        [...f.description, ...howToChoose].map((line) => `\t\t\t\t${str(line)}`).join(',\n'),
-        `\t\t\t])`,
+        ...descriptionLines(f.description, f.descriptionFromLevel, howToChoose, '\t\t\t'),
         `\t\t}`,
       ];
-      return lines.join('\n');
+      // Notes from a later level: a feature of their own from that level, without text in the Class Features section,
+      // so the sheet adds and removes the note itself when the level changes
+      const lateNotes = [...new Set((f.mechanics?.notes ?? []).map((n) => n.fromLevel).filter((l): l is number => l !== undefined))].sort((a, b) => a - b);
+      const helpers = lateNotes.map((lvl) => [
+        `\t\t${str(`${keys[i]}.notes from ${lvl}`)} : {`,
+        `\t\t\t// The note(s) of ${f.name.replace(/\*\//g, '* /')} from level ${lvl}; no description, so nothing shows in the Class Features section`,
+        `\t\t\tname : ${str(f.name)},`,
+        `\t\t\tsource : [[${str(src)}, 0]],`,
+        `\t\t\tminlevel : ${lvl},`,
+        `\t\t\ttoNotesPage : ${toNotesPage(f.mechanics!.notes!.filter((n) => n.fromLevel === lvl))}`,
+        `\t\t}`,
+      ].join('\n'));
+      return [lines.join('\n'), ...helpers].join(',\n');
     })
     .join(',\n');
 
