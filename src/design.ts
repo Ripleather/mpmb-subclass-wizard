@@ -946,6 +946,11 @@ export const SubclassDesignSchema = z
      * The sheet does not use them.
      */
     wizardParts: z.record(FeatureWizardSchema.extend({ origin: z.string().optional() })).optional(),
+    /**
+     * The builder's approvals, by part (see src/approval.ts): the fingerprint of each part as it was when the builder
+     * approved it. A part whose content changed since then counts as a proposal again. The sheet does not use them.
+     */
+    approvals: z.record(z.string()).optional(),
   })
   .superRefine((d, ctx) => {
     const frame = CLASS_FRAMES[d.className];
