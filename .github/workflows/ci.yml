@@ -20,5 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The pdf of a subclass: WeasyPrint, and poppler's pdffonts to check its fonts
+      - run: sudo apt-get install -y poppler-utils && pip install weasyprint
       - run: npm run fetch-mpmb
       - run: npm run check

@@ -492,6 +492,25 @@ const SPELL_CLASSES = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer
  * A new spell the subclass brings. Short fields use the sheet's abbreviations
  * (time "1 a" / "1 bns" / "1 rea", range "60 ft" / "S:15-ft cone", duration "Conc, 1 min").
  */
+/**
+ * A block of the subclass's text for the pdf, in the style of the published books ("you", full sentences):
+ * a paragraph, a flavour paragraph (set in italics), or a table. A paragraph may start with a lead in bold italics,
+ * written as ***Lead.***, and use *italics* for spell names.
+ */
+export const BookBlockSchema = z.union([
+  z.string().trim().min(1),
+  z.object({ flavour: z.string().trim().min(1) }),
+  z.object({
+    table: z.object({
+      caption: z.string().trim().min(1).optional(),
+      header: z.array(z.string().trim()).min(1),
+      rows: z.array(z.array(z.string().trim())).min(1),
+    }).refine((t) => t.rows.every((r) => r.length === t.header.length), 'every row has as many cells as the header'),
+  }),
+]);
+/** The text for the pdf of a part: one or more blocks. */
+export const BookTextSchema = z.array(BookBlockSchema).min(1);
+
 export const NewSpellSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(0).max(9),
@@ -509,6 +528,8 @@ export const NewSpellSchema = z.object({
   descriptionFull: z.array(z.string().trim().min(1)).optional(),
   /** Classes whose spell list includes this spell; empty means only through this subclass. */
   classes: z.array(z.enum(SPELL_CLASSES)).default([]),
+  /** The spell's text in the pdf; without it, the pdf uses descriptionFull. */
+  book: BookTextSchema.optional(),
 });
 
 /** Spell list a class or feature draws from (MPMB's common spell list object). All parts narrow the list, except `spells` and `extraSpells`. */
@@ -688,6 +709,8 @@ const CHALLENGE_RATING = z.string().trim().regex(/^(0|1\/8|1\/4|1\/2|[1-9]|[12]\
  */
 export const CompanionTemplateSchema = z.object({
   name: z.string().trim().min(1),
+  /** The rules as the pdf shows them. */
+  book: BookTextSchema.optional(),
   /** The subclass feature that grants these rules; the sheet shows it as their origin. */
   feature: z.string().trim().min(1),
   /** Which creatures the menu offers; without it, none are listed, but the player can still change any creature on a page into one. */
@@ -833,6 +856,8 @@ export const FeatureSchema = z.object({
   /** The wizard's notes (conversation, confirmation); not for the sheet. */
   wizard: FeatureWizardSchema.optional(),
   description: z.array(z.string().trim().min(1)).min(1),
+  /** The feature as the pdf shows it, options included, in the style of the published books. */
+  book: BookTextSchema.optional(),
   /**
    * Text that replaces the description from a class level on, e.g. a feature that works differently from 6th level.
    * Each entry holds the complete text from its level; the last entry whose level is reached is shown.
@@ -885,6 +910,8 @@ export const FeatureSchema = z.object({
 export const PactSchema = z.object({
   name: z.string().trim().regex(/^Pact of /, 'a pact name starts with "Pact of "'),
   description: z.array(z.string().trim().min(1)).min(1),
+  /** The pact as the pdf shows it. */
+  book: BookTextSchema.optional(),
   mechanics: MechanicsSchema,
   items: ItemsSchema,
   code: CustomCodeSchema,
@@ -898,6 +925,8 @@ export const OFFICIAL_PACTS = ['Pact of the Blade', 'Pact of the Chain', 'Pact o
 export const InvocationSchema = z.object({
   name: z.string().trim().min(1),
   description: z.array(z.string().trim().min(1)).min(1),
+  /** The invocation as the pdf shows it, without its prerequisite line, which the pdf writes from the prerequisites. */
+  book: BookTextSchema.optional(),
   spells: z.array(SpellGrantSchema).optional(),
   spellChoices: z.array(SpellChoiceSchema).optional(),
   spellChanges: z.array(SpellChangeSchema).optional(),
@@ -925,6 +954,8 @@ export const SubclassDesignSchema = z
     name: z.string().trim().min(1),
     /** Step 1 of the wizard: concept and theme, in the builder's own language. Never put on the sheet. */
     concept: z.string().trim().optional(),
+    /** The opening of the subclass in the pdf: its flavour paragraphs, as in the published books. */
+    bookIntro: z.array(z.string().trim().min(1)).min(1).optional(),
     /** Step 2 of the wizard: the official subclass the builder chose as a reference. Absent when skipped. */
     reference: z.object({ key: z.string().trim().min(1), name: z.string().trim().min(1) }).optional(),
     source: z.object({

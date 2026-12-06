@@ -25,7 +25,7 @@ const LIST_PARTS = [
 /** The parts of a design, in the order the builder meets them. */
 export function partsOf(d: SubclassDesign): Part[] {
   const parts: Part[] = [
-    { key: 'subclass', label: `Subclass ${d.name} (${d.className}, ${d.source.name})`, content: { className: d.className, name: d.name, source: d.source } },
+    { key: 'subclass', label: `Subclass ${d.name} (${d.className}, ${d.source.name})`, content: { className: d.className, name: d.name, source: d.source, bookIntro: d.bookIntro } },
     ...d.features.map((f) => {
       const { wizard: _notes, ...content } = f;
       return { key: `features:${f.name.toLowerCase()}`, label: `Feature ${f.name} (level ${f.level})`, content };
