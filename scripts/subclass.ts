@@ -4,12 +4,15 @@
 //   npm run build-sheet -- <file> [outDir]       only when every part is approved: generates the sheet file, checks it
 //                                                in the simulated sheet on every level and for every option, and writes
 //                                                it only when the check finds no problems
+//   npm run build-pdf -- <file> [outDir]         only when every part is approved and has its book text: the pdf in
+//                                                the style of the published books (needs WeasyPrint)
 import fs from 'node:fs';
 import path from 'node:path';
 import { readDesign, renderMpmb, replaceDesign } from '../src/render/mpmb.js';
 import { SubclassDesignSchema, type SubclassDesign } from '../src/design.js';
 import { approvalStatus, approve } from '../src/approval.js';
 import { CLASS_FRAMES } from '../src/classes.js';
+import { bookProblems, renderBookHtml } from '../src/render/book.js';
 
 const [command, file, ...rest] = process.argv.slice(2);
 const usage = () => {
@@ -71,4 +74,37 @@ if (command === 'status') {
   const out = path.join(outDir, `${CLASS_FRAMES[d.className].name} - ${d.name}.js`);
   fs.writeFileSync(out, script);
   console.log(`Built ${out}: every part approved, and the check found no problems (${report.runs.length} runs, levels 1-20 and back, every option).`);
+} else if (command === 'build-pdf') {
+  // The pdf in the style of the published books, from the approved book texts
+  const d = read();
+  const open = approvalStatus(d).filter((p) => p.status !== 'approved');
+  const missing = bookProblems(d);
+  if (open.length || missing.length) {
+    console.error('No pdf yet:');
+    for (const p of open) console.error(`  [${p.status}] ${p.label}`);
+    for (const m of missing) console.error(`  ${m}`);
+    process.exit(1);
+  }
+  const { fetchMpmb, fetchWotc, MPMB_TAG } = await import('./fetch-mpmb.mjs');
+  // @ts-expect-error plain JS module
+  const { createMpmbSim } = await import('../test/sim/mpmb-sim.mjs');
+  const { expectedSlots } = await import('../test/sheet-checks.js');
+  const sim = createMpmbSim({ mpmbDir: fetchMpmb(), sheetVersion: MPMB_TAG.replace(/^v/, ''), withWotc: true, wotcFile: fetchWotc() });
+  const html = renderBookHtml(d, {
+    fontsDir: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'assets', 'fonts'),
+    spellLevel: (s) => sim.SpellsList[s.toLowerCase()]?.level,
+    slots: d.spellcasting ? (l) => expectedSlots(d.spellcasting!.slots, l) : undefined,
+  });
+  const outDir = rest[0] ?? '.';
+  fs.mkdirSync(outDir, { recursive: true });
+  const base = path.join(outDir, d.name.replace(/^the\s+/i, (m) => m[0].toUpperCase() + m.slice(1)));
+  fs.writeFileSync(`${base}.html`, html);
+  const { execFileSync } = await import('node:child_process');
+  try {
+    execFileSync('python3', ['-c', 'import sys, weasyprint; weasyprint.HTML(sys.argv[1]).write_pdf(sys.argv[2])', `${base}.html`, `${base}.pdf`], { stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (e: any) {
+    console.error(`The pdf could not be made (${String(e.stderr ?? e).trim().split('\n').pop()}). WeasyPrint is needed: pip install weasyprint`);
+    process.exit(1);
+  }
+  console.log(`Built ${base}.pdf (and ${base}.html) from the approved book texts.`);
 } else usage();

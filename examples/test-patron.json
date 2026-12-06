@@ -159,6 +159,13 @@
             "Full text from 6th level: see Notes on the 3rd page"
           ]
         }
+      ],
+      "book": [
+        "Your patron grants you a small gift to test the generator.",
+        {
+          "flavour": "Every test begins with a gift."
+        },
+        "From 6th level, the gift grows stronger, and you can cast *clairvoyance* once per long rest from 9th level."
       ]
     },
     {
@@ -231,6 +238,12 @@
             ]
           }
         }
+      ],
+      "book": [
+        "Choose your path: Dawn, Dusk or Night.",
+        "***Dawn.*** You gain proficiency with Persuasion.",
+        "***Dusk.*** You gain proficiency with Deception.",
+        "***Night.*** You have resistance to cold damage."
       ]
     },
     {
@@ -434,7 +447,37 @@
           "ac": 2,
           "weight": 6
         }
-      }
+      },
+      "book": [
+        "You gain a ward against necrotic damage, and a shade answers your call.",
+        {
+          "table": {
+            "caption": "Test Ward",
+            "header": [
+              "d4",
+              "Effect"
+            ],
+            "rows": [
+              [
+                "1",
+                "The ward hums"
+              ],
+              [
+                "2",
+                "The ward glows"
+              ],
+              [
+                "3",
+                "The ward sings"
+              ],
+              [
+                "4",
+                "The ward sleeps"
+              ]
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Test Echo",
@@ -488,6 +531,12 @@
             ]
           }
         }
+      ],
+      "book": [
+        "Your path from Second Test Gift grows stronger.",
+        "***Dawn.*** You gain expertise with Persuasion.",
+        "***Dusk.*** You gain expertise with Stealth.",
+        "***Night.*** You gain darkvision out to 60 feet."
       ]
     },
     {
@@ -593,7 +642,10 @@
         "addWeapons": [
           "Dagger"
         ]
-      }
+      },
+      "book": [
+        "Your *hex* can also bless a willing creature."
+      ]
     },
     {
       "name": "Test Mastery",
@@ -695,7 +747,10 @@
             "choice": "wizard"
           }
         ]
-      }
+      },
+      "book": [
+        "You master the tests of your patron."
+      ]
     }
   ],
   "pacts": [
@@ -762,6 +817,9 @@
           ],
           "companionRules": "pact of the chain familiar"
         }
+      ],
+      "book": [
+        "Your patron grants you a test pact, to test new pact boons in the generator."
       ]
     }
   ],
@@ -783,7 +841,10 @@
           },
           "recovery": "short rest"
         }
-      }
+      },
+      "book": [
+        "You learn the test bond of your patron."
+      ]
     },
     {
       "name": "Test Whisper",
@@ -797,7 +858,10 @@
         "languages": [
           "Abyssal"
         ]
-      }
+      },
+      "book": [
+        "You learn the test whisper of your patron."
+      ]
     },
     {
       "name": "Test Spark",
@@ -862,6 +926,9 @@
           "count": 2,
           "frequency": "once per long rest"
         }
+      ],
+      "book": [
+        "You learn the test spark of your patron."
       ]
     },
     {
@@ -871,7 +938,10 @@
       ],
       "prerequisites": {
         "pact": "Pact of the Chain"
-      }
+      },
+      "book": [
+        "You learn the test chain link of your patron."
+      ]
     }
   ],
   "newSpells": [
@@ -891,6 +961,9 @@
       ],
       "classes": [
         "warlock"
+      ],
+      "book": [
+        "The spell *test bolt* exists to test new spells in the generator."
       ]
     },
     {
@@ -901,7 +974,10 @@
       "range": "Self",
       "duration": "1 min",
       "description": "I shed dim light in a 5-ft radius; exists only through The Test Patron",
-      "classes": []
+      "classes": [],
+      "book": [
+        "The spell *test ward light* exists to test new spells in the generator."
+      ]
     }
   ],
   "companionTemplates": [
@@ -927,7 +1003,15 @@
         "kind": "plus",
         "base": 0,
         "perClassLevel": 1
-      }
+      },
+      "book": [
+        "A creature you choose becomes your thrall and gains the benefits below.",
+        "***Thrall.*** Its hit point maximum increases by your warlock level."
+      ]
     }
+  ],
+  "bookIntro": [
+    "Your patron exists to test the generator. Every feature it grants checks one part of the sheet, and together they check all of them.",
+    "Warlocks of the Test Patron are *thorough*: \"quotes\", apostrophes' and odd < > & characters do not frighten them."
   ]
 }
