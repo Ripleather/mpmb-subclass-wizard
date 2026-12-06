@@ -4,6 +4,8 @@
 //   npm run build-sheet -- <file> [outDir]       only when every part is approved: generates the sheet file, checks it
 //                                                in the simulated sheet on every level and for every option, and writes
 //                                                it only when the check finds no problems
+//   npm run save -- <file> [outDir]              the builder's file: the design in a .js file, with the sheet code once
+//                                                every part is approved and the check is clean
 //   npm run build-pdf -- <file> [outDir]         only when every part is approved and has its book text: the pdf in
 //                                                the style of the published books (needs WeasyPrint)
 import fs from 'node:fs';
@@ -74,6 +76,26 @@ if (command === 'status') {
   const out = path.join(outDir, `${CLASS_FRAMES[d.className].name} - ${d.name}.js`);
   fs.writeFileSync(out, script);
   console.log(`Built ${out}: every part approved, and the check found no problems (${report.runs.length} runs, levels 1-20 and back, every option).`);
+} else if (command === 'save') {
+  // The builder's file: the design in a .js file for the sheet. With every part approved and a clean check, the
+  // file holds the full sheet code; until then it holds the design and a line saying it is not built yet.
+  const d = read();
+  const open = approvalStatus(d).filter((p) => p.status !== 'approved');
+  const outDir = rest[0] ?? '.';
+  fs.mkdirSync(outDir, { recursive: true });
+  const out = path.join(outDir, `${CLASS_FRAMES[d.className].name} - ${d.name}.js`);
+  let body = '';
+  if (!open.length) {
+    const { fetchMpmb, fetchWotc, MPMB_TAG } = await import('./fetch-mpmb.mjs');
+    process.env.MPMB_DIR = fetchMpmb();
+    process.env.MPMB_SHEET_VERSION = MPMB_TAG.replace(/^v/, '');
+    process.env.MPMB_WOTC_FILE = fetchWotc();
+    const { checkDesign } = await import('../test/check-design.js');
+    const script = renderMpmb(d);
+    if (!checkDesign(d, { script }).problems.length) body = script;
+  }
+  fs.writeFileSync(out, body || replaceDesign(`\n// Not built yet: ${open.length ? `${open.length} part(s) await the builder's approval` : 'the check found problems'}. Import this file in the sheet once it is built.\n`, d));
+  console.log(`Saved ${out} (${body ? 'built: ready for the sheet' : 'design only, not built yet'}).`);
 } else if (command === 'build-pdf') {
   // The pdf in the style of the published books, from the approved book texts
   const d = read();

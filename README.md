@@ -4,6 +4,12 @@ An open-source wizard that turns a homebrew D&D 5e subclass into an add-on scrip
 [MPMB's Character Record Sheet](https://flapkan.com/mpmb/charsheets). The goal: a `.js` file
 that works 100% when imported into the sheet, made by people who design subclasses but don't write code.
 
+## Build a subclass with Claude
+
+The skill **mpmb-subclass-builder** builds a subclass with you in a regular Claude chat: you design, Claude writes and
+tests the sheet file and makes a PDF in the layout of the official books.
+Manual: [English](docs/subclass-builder.md) · [Nederlands](docs/subclass-builder.nl.md)
+
 Status: step 5a of the build. The generator turns a subclass design into an MPMB script for the 2014 rules,
 tested against sheet version v14.2.0 (the 2014 rules line; older sheets are not supported). The wizard has its four steps (sketch, reference,
 level by level, export), saves work in the browser, and reopens files it exported. Writing features in your
