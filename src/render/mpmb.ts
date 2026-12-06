@@ -37,6 +37,14 @@ function designBlock(design: SubclassDesign): string {
   return `/* ${DESIGN_MARKER}\n${json}\n*/`;
 }
 
+/** The file with its design block replaced by this design; the code stays as it is. */
+export function replaceDesign(script: string, design: SubclassDesign): string {
+  const start = script.indexOf(`/* ${DESIGN_MARKER}\n`);
+  const end = start === -1 ? -1 : script.indexOf('\n*/', start);
+  if (end === -1) return `${designBlock(design)}\n${script}`;
+  return script.slice(0, start) + designBlock(design) + script.slice(end + '\n*/'.length);
+}
+
 /** Reads the design back from an exported file. */
 export function readDesign(script: string): SubclassDesign | null {
   const start = script.indexOf(`/* ${DESIGN_MARKER}\n`);
