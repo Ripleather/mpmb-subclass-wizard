@@ -128,9 +128,12 @@ function spellcastingBonusLines(owner: string, spells: SpellGrant[] | undefined,
   });
   const picks = (choices ?? []).map((c) => {
     const col = c.frequency ? SPELL_FREQUENCIES[c.frequency] : null;
+    // A list of exactly one spell leaves nothing to choose: the sheet selects it (as for the Coven's Scrying)
+    const only = Object.keys(c.from).length === 1 && c.from.spells?.length === 1 ? c.from.spells[0].toLowerCase() : null;
+    const list = spellListAttrs(c.from);
     const attrs = [
       `name : ${str(c.name)}`,
-      ...spellListAttrs(c.from),
+      ...(only ? [...list, `selection : [${str(only)}]`] : list),
       ...(c.count !== 1 ? [`times : ${perLevel(c.count)}`] : []),
       ...(col ? [`firstCol : ${str(col)}`] : []),
     ];

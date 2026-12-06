@@ -202,3 +202,16 @@ describe('a note on the 3rd page from a later level', () => {
     expect(messages(e)).toContainEqual(expect.stringContaining('can only belong to a feature of the subclass'));
   });
 });
+
+describe('a spell to pick from a list of one', () => {
+  it('is selected by the sheet itself, from the level its count starts', () => {
+    const d = raw();
+    const spark = d.invocations.find((v: any) => v.name === 'Test Spark');
+    spark.spells = spark.spells.filter((g: any) => g.spell !== 'Locate Object');
+    spark.spellChoices = [{ name: 'Seeing far', from: { spells: ['Clairvoyance'] }, count: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], frequency: 'once per long rest' }];
+    const design = SubclassDesignSchema.parse(d);
+    expect(renderMpmb(design)).toContain('{ name : "Seeing far", spells : ["clairvoyance"], selection : ["clairvoyance"], times : [0, 0, 0, 0, 0, 0, 0, 0, 1');
+    // A list with a choice in it keeps the choice to the player
+    expect(renderMpmb(patron)).not.toMatch(/name : "Test Step Cantrip"[^}]*selection/);
+  });
+});
