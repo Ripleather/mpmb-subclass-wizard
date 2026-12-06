@@ -1,0 +1,23 @@
+name: Release
+
+# A tag like v0.1.0 publishes a release with the subclass-builder skill as a ZIP. The skill sets up the repository at
+# that tag, so a builder always gets the tools the skill was made for.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run package-skill -- "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" dist/mpmb-subclass-builder.zip --title "Subclass builder skill $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
