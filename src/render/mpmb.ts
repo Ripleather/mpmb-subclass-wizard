@@ -22,7 +22,7 @@ export function subclassSearchPattern(design: SubclassDesign): string {
   return `/^${parts.join('')}(?=.*${design.className}).*$/i`;
 }
 
-function featureKeys(design: SubclassDesign): string[] {
+export function featureKeys(design: SubclassDesign): string[] {
   const seen = new Map<number, number>();
   return design.features.map((f) => {
     const n = seen.get(f.level) ?? 0;
