@@ -17,6 +17,8 @@ import type { OfficialSubclass } from './official.js';
 export type { BalanceCheck, BalanceFinding };
 export type BalanceLang = 'nl' | 'en';
 
+/** Every published book is equally valid material (Niels, 21 December 2026). */
+const BOOKS = "Every published book counts the same: the Player's Handbook, Xanathar's Guide to Everything, Tasha's Cauldron of Everything and the others are all good, official material. The book a subclass comes from is never a reason to call it an outlier, to trust it less, or to remark on it; only what the subclass itself does at a level counts.";
 const MIN_COMPARE = 6;
 const MAX_COMPARE = 10;
 
@@ -68,7 +70,8 @@ function ownLines(d: Draft): string[] {
 }
 
 const intro = (d: Draft) => `Class: ${CLASS_FRAMES[d.className].name}. Subclass: ${d.name || '(unnamed)'}.${d.concept?.trim() ? ` Concept: ${d.concept.trim()}` : ''}`;
-const label = (s: OfficialSubclass) => `${s.name} (${s.classLabel}${s.sourceName ? `, ${s.sourceName}` : s.source ? `, ${s.source}` : ''})`;
+// The book is left out on purpose: every published book counts the same, and naming it invites remarks about the book.
+const label = (s: OfficialSubclass) => `${s.name} (${s.classLabel})`;
 
 /** Step 1 of a check: Claude picks the published subclasses that compare best. */
 export function selectPrompt(d: Draft, official: OfficialSubclass[]): string {
@@ -79,11 +82,12 @@ export function selectPrompt(d: Draft, official: OfficialSubclass[]): string {
     ...ownLines(d),
     '',
     ...(d.reference ? [`The builder chose ${d.reference.name} as a reference (key "${d.reference.key}"); it is always part of the comparison.`, ''] : []),
-    'The published subclasses, one per line as key | name | class | book:',
-    ...official.map((s) => `${s.key} | ${s.name} | ${s.classLabel} | ${s.sourceName ?? s.source}`),
+    'The published subclasses, one per line as key | name | class:',
+    ...official.map((s) => `${s.key} | ${s.name} | ${s.classLabel}`),
     '',
     `Pick ${MIN_COMPARE} to ${MAX_COMPARE} of them that compare best with this subclass in what the character does with it (its role, how it deals damage or helps, what it costs), across classes: do not stay within the ${CLASS_FRAMES[d.className].name}.`,
     'Published subclasses that are well known to be clearly above or below the common middle (such as the Twilight Domain) are outliers: do not pick them, and list the ones that would otherwise have compared well under "outliers".',
+    BOOKS,
     '',
     'Answer with JSON only, no other text: {"keys": ["..."], "outliers": ["..."]}',
   ].join('\n');
@@ -134,6 +138,7 @@ export function judgePrompt(d: Draft, sel: Selection, levels: number[], lang: Ba
     'How to judge:',
     `- The yardstick is the common middle of published Wizards of the Coast material (2014 rules) at the same level, across classes. Unearthed Arcana does not count. The ${cls} itself is no yardstick: the official classes are uneven among themselves.`,
     `- Judge the whole of what the character can do at a level: the base ${cls} at that level plus every subclass feature up to and including it, and how they work together. Weigh together damage per round, cost (spell slots, uses, short or long rest), conditions, action type, concentration, reliability, scaling, and the breadth of what the character can do besides. Example: Guiding Bolt deals 4d6 and costs a spell slot; Sneak Attack deals less, works every turn, needs advantage or an ally within 5 ft, and the rogue has little else, while the cleric can do much more.`,
+    `- ${BOOKS} Do not mention books in the feedback.`,
     '- Weigh exploration, combat and roleplay, not combat alone.',
     '- Give the middle levels extra attention: around level 5 classes make their big leap, and subclass features at levels 6 and 7 come on top of it.',
     '- Report only what is clearly too strong or clearly too weak. Both directions count.',

@@ -223,15 +223,15 @@ describe('the wizard', () => {
     // Confirming starts the balance check of this level and up: first the selection, then the judgement with sheet text
     expect(await screen.findByText('Duidelijk sterk')).toBeTruthy();
     expect(prompts).toHaveLength(5);
-    expect(prompts[3]).toContain('warlock-the hexblade | the Hexblade | Warlock');
-    expect(prompts[4]).toContain("## the Hexblade (Warlock, Xanathar's Guide to Everything)");
+    expect(prompts[3]).toContain('warlock-the hexblade | the Hexblade | Warlock\n');
+    expect(prompts[4]).toContain('## the Hexblade (Warlock)');
     expect(prompts[4]).toContain("Hexblade's Curse");
     expect(prompts[4]).toContain('Judge these levels only: 1.');
     expect(prompts[4]).toContain('in Dutch');
     const balance = screen.getByRole('region', { name: 'Balans op level 1' }).textContent!;
     expect(balance).toContain('Beperk de extra damage tot één aanval per beurt.');
     expect(balance).toContain('Dit is advies. Jij beslist wat je ermee doet.');
-    expect(balance).toContain('Buiten de meetlat gelaten als uitschieter: Twilight Domain (Cleric');
+    expect(balance).toContain('Buiten de meetlat gelaten als uitschieter: Twilight Domain (Cleric).');
     // An edit takes the confirmation away, and the balance feedback of this level lapses with it; confirming then has Claude compare the text with the automation
     type('Tekst op de sheet (Engels)', 'As a bonus action, I can curse a creature I can see within 30 ft for 1 minute\nMy weapon attacks deal +1d8 necrotic damage to the cursed creature');
     click('Deze feature bevestigen');

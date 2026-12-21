@@ -20,6 +20,9 @@ describe('balance feedback', () => {
     const p = selectPrompt(design, official);
     expect(p).toContain('The builder chose the Genie as a reference');
     expect(p).toContain('cleric-twilight domain | Twilight Domain | Cleric');
+    // no books in the list, and the rule that every book counts the same
+    expect(p).not.toMatch(/\| Cleric \|/);
+    expect(p).toContain('Every published book counts the same');
     expect(p).toContain('do not stay within the Warlock');
     for (const f of design.features) expect(p).toContain(`Level ${f.level}, ${f.name}`);
   });
@@ -39,7 +42,9 @@ describe('balance feedback', () => {
   it('gives Claude the real sheet text of the selection and the decided yardstick', () => {
     const sel = parseSelection(JSON.stringify({ keys: KEYS, outliers: ['cleric-twilight domain'] }), design, official)!;
     const p = judgePrompt(design, sel, [6, 10, 14], 'nl', false);
-    expect(p).toContain("## the Genie (Warlock, Tasha's Cauldron of Everything) (the builder's reference)");
+    expect(p).toContain("## the Genie (Warlock) (the builder's reference)");
+    expect(p).toContain('Do not mention books in the feedback.');
+    expect(p).not.toContain("## the Hexblade (Warlock, Xanathar");
     const hex = official.find((s) => s.key === 'warlock-the hexblade')!;
     for (const f of hex.features.filter((x) => !x.perLevel)) expect(p).toContain(f.text.replace(/\n/g, ' / '));
     expect(p).toContain('Unearthed Arcana does not count');
