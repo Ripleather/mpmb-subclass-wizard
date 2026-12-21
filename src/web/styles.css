@@ -175,3 +175,24 @@ input.short { width: 10rem; }
 .example.good strong { color: var(--accent-ink); }
 .example.bad strong, .example.bad { color: var(--danger); }
 .example.bad .hint { color: var(--muted); }
+
+/* Balance feedback */
+.balance { border: 1px solid var(--line, #d8d2c4); border-radius: var(--radius); padding: 0.8rem 1rem; display: grid; gap: 0.5rem; background: var(--surface); }
+.balance h2, .balance h3 { margin: 0; font-family: var(--serif); }
+.balance > button { justify-self: start; }
+section > .balance { margin-bottom: 1rem; }
+.balance-result { display: grid; gap: 0.6rem; }
+.balance-result p { margin: 0; }
+.balance-none { font-weight: 600; color: var(--accent-ink); }
+.finding { border-left: 4px solid var(--danger); padding: 0.4rem 0.8rem; display: grid; gap: 0.35rem; }
+.finding.weak { border-left-color: var(--accent); }
+.finding-head { display: flex; gap: 0.6rem; align-items: baseline; }
+.verdict { font-weight: 700; }
+.finding-level { color: var(--muted, #6b6558); font-size: 0.9em; }
+.finding-label { font-weight: 600; }
+
+/* Removing a feature: away from the conversation's buttons, and only after a confirmation */
+.feature-tools { display: flex; justify-content: flex-end; min-height: 1.5rem; margin-bottom: 0.2rem; }
+.confirm-remove { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; font-size: 0.9rem; border-left: 4px solid var(--danger); background: #fbeeed; padding: 0.4rem 0.7rem; border-radius: var(--radius); width: 100%; }
+.confirm-remove span { flex: 1 1 14rem; }
+button.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
