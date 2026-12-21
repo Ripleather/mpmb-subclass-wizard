@@ -8,7 +8,7 @@ import { Conversation, type ConversationAdapter } from './Conversation.js';
 import type { ExamplesView } from '../../wizard/examplesView.js';
 
 /** The conversation about one feature, and its review. */
-export function FeatureConversation({ t, lang, draft, index, reference, askClaude, onChange, examples = null }: {
+export function FeatureConversation({ t, lang, draft, index, reference, askClaude, onChange, examples = null, onConfirmed }: {
   t: Texts;
   lang: Lang;
   draft: Draft;
@@ -17,6 +17,7 @@ export function FeatureConversation({ t, lang, draft, index, reference, askClaud
   askClaude: NonNullable<Platform['askClaude']>;
   onChange: (d: Draft) => void;
   examples?: ExamplesView | null;
+  onConfirmed?: (d: Draft) => void;
 }) {
   const ctx = (d: Draft): FeatureContext => ({ draft: d, index, reference });
   const feature = (d: Draft) => d.features[index];
@@ -43,5 +44,5 @@ export function FeatureConversation({ t, lang, draft, index, reference, askClaud
     confirm: (d) => withFeature(d, { ...feature(d), wizard: { turns: notes(d)?.turns ?? [], convertedText: feature(d).description.filter((l) => l.trim()), confirmed: true } }),
     automation: (d) => [...describeFeature(feature(d), lang), ...describeParts(d, [...new Set(partsFrom(d))], lang)],
   };
-  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.conv.confirm} examples={examples} />;
+  return <Conversation t={t} draft={draft} adapter={adapter} askClaude={askClaude} onChange={onChange} confirmLabel={t.levels.conv.confirm} examples={examples} onConfirmed={onConfirmed} />;
 }

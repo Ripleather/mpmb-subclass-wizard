@@ -5,7 +5,9 @@ import { ABILITY_NAMES } from '../../design.js';
 import { Field } from '../Field.js';
 import type { Official } from '../useOfficial.js';
 import type { OfficialFeature } from '../../wizard/official.js';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import { checkAt, judgeFrom } from '../../wizard/balance.js';
+import { BalanceFindings } from './Balance.js';
 import { FeatureConversation } from './FeatureConversation.js';
 import { examplesFor, examplesOf } from '../../wizard/examplesView.js';
 import type { AttackDataState } from '../../wizard/draft.js';
@@ -35,6 +37,29 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
   // the checks of own attack code, once per change of the draft
   const examples = useMemo(() => examplesFor(draft, attack), [draft, attack]);
   const l = t.levels;
+  // Balance: after the builder confirms a feature, Claude judges that level and every level above it again.
+  const latest = useRef(draft);
+  latest.current = draft;
+  const [judging, setJudging] = useState<number[]>([]);
+  const [judgeFailed, setJudgeFailed] = useState<number | null>(null);
+  const judge = async (d: Draft, from: number) => {
+    if (!askClaude) return;
+    setJudgeFailed(null);
+    setJudging((j) => [...j, from]);
+    try {
+      if (official.state !== 'ready') throw new Error('official content not loaded');
+      const out = await judgeFrom(d, from, official.list, askClaude, lang, () => latest.current);
+      if (out.ok) onChange(out.draft);
+      else setJudgeFailed(from);
+    } catch {
+      setJudgeFailed(from);
+    } finally {
+      setJudging((j) => {
+        const i = j.indexOf(from);
+        return i === -1 ? j : [...j.slice(0, i), ...j.slice(i + 1)];
+      });
+    }
+  };
   const frameLevels = CLASS_FRAMES[draft.className].subclassFeatureLevels;
   // The class's subclass levels, plus any other level the builder put a feature at
   const levels = [...new Set([...frameLevels, ...draft.features.map((f) => f.level)])].sort((a, b) => a - b);
@@ -138,6 +163,7 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                           askClaude={askClaude}
                           onChange={onChange}
                           examples={examplesOf(examples, f.name)}
+                          onConfirmed={(d) => judge(d, level)}
                         />
                       )}
                       {kept.length > 0 && (
@@ -152,6 +178,29 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                     </div>
                   );
                 })}
+                {askClaude && here.length > 0 && (() => {
+                  const busy = judging.some((from) => from <= level);
+                  const check = checkAt(draft, level);
+                  const failed = judgeFailed !== null && judgeFailed <= level;
+                  if (!busy && !check && !failed) return null;
+                  return (
+                    <section class="balance" aria-label={t.balance.titleAt(level)}>
+                      <h3>{t.balance.titleAt(level)}</h3>
+                      {busy ? (
+                        <p class="hint" role="status">{t.balance.judging}</p>
+                      ) : check ? (
+                        <BalanceFindings t={t} check={check} />
+                      ) : (
+                        <p class="error" role="alert">
+                          {t.balance.failed}{' '}
+                          <button type="button" onClick={() => judge(latest.current, judgeFailed!)}>
+                            {t.balance.retry}
+                          </button>
+                        </p>
+                      )}
+                    </section>
+                  );
+                })()}
                 <button type="button" onClick={() => add(level)}>
                   {l.add}
                 </button>

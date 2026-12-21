@@ -850,6 +850,34 @@ export const FeatureWizardSchema = z.object({
 });
 export type FeatureWizard = z.infer<typeof FeatureWizardSchema>;
 
+/**
+ * One remark of Claude on the balance of the subclass at a class level: clearly stronger or clearly weaker than the
+ * common middle of published material, with the comparison it rests on and advice. Never binding.
+ */
+export const BalanceFindingSchema = z.object({
+  level: z.number().int().min(1).max(20),
+  verdict: z.enum(['strong', 'weak']),
+  /** What is too strong or too weak, in the builder's language. */
+  finding: z.string().trim().min(1),
+  /** The published material it is compared with, by name, and how it compares. */
+  comparison: z.string().trim().min(1),
+  /** Concrete advice to fix it; the builder decides. */
+  advice: z.string().trim().min(1),
+});
+export type BalanceFinding = z.infer<typeof BalanceFindingSchema>;
+
+/** A balance check as it was done: what it was based on, what it was compared with, and what Claude remarked. */
+export const BalanceCheckSchema = z.object({
+  /** Fingerprint of everything the character has up to this level; when that changes, the check has lapsed. */
+  basis: z.string(),
+  /** The published subclasses it was compared with, as the sheet names them. */
+  comparedWith: z.array(z.string()),
+  /** Published subclasses Claude left out of the yardstick as outliers. */
+  outliers: z.array(z.string()).optional(),
+  findings: z.array(BalanceFindingSchema),
+});
+export type BalanceCheck = z.infer<typeof BalanceCheckSchema>;
+
 export const FeatureSchema = z.object({
   name: z.string().trim().min(1),
   level: z.number().int().min(1).max(20),
@@ -977,6 +1005,11 @@ export const SubclassDesignSchema = z
      * The sheet does not use them.
      */
     wizardParts: z.record(FeatureWizardSchema.extend({ origin: z.string().optional() })).optional(),
+    /**
+     * Claude's balance feedback (see src/wizard/balance.ts): per class level the last check after the builder confirmed
+     * a feature, and the check of the whole progression before the download. The sheet does not use it.
+     */
+    balance: z.object({ levels: z.record(BalanceCheckSchema).optional(), whole: BalanceCheckSchema.optional() }).optional(),
     /**
      * The builder's approvals, by part (see src/approval.ts): the fingerprint of each part as it was when the builder
      * approved it. A part whose content changed since then counts as a proposal again. The sheet does not use them.

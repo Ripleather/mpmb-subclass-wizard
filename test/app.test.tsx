@@ -47,6 +47,8 @@ async function openFile(content: string, name = 'Warlock - The Test Patron.js') 
   fireEvent.change(input);
 }
 
+const BALANCE_KEYS = ['warlock-the hexblade', 'warlock-the fiend', 'warlock-the genie', 'rogue-swashbuckler', 'ranger-gloom stalker', 'druid-circle of the stars', 'paladin-oath of vengeance'];
+
 afterEach(cleanup);
 
 describe('the wizard', () => {
@@ -186,6 +188,10 @@ describe('the wizard', () => {
         });
       }
       if (p.includes('edited the sheet text')) return '{"differences": ["De tekst noemt 1d8, de sheet rekent met 1d6."]}';
+      if (p.includes('First pick what to compare it with')) return JSON.stringify({ keys: BALANCE_KEYS, outliers: ['cleric-twilight domain'] });
+      if (p.includes('Give balance feedback')) {
+        return JSON.stringify({ findings: [{ level: 1, verdict: 'strong', finding: 'Elke wapenaanval doet 1d6 extra, zonder kosten per aanval.', comparison: "Hexblade's Curse van the Hexblade geeft je proficiency bonus aan damage, één keer per short rest.", advice: 'Beperk de extra damage tot één aanval per beurt.' }] });
+      }
       return 'unexpected';
     };
     setup({ askClaude, lang: 'nl' });
@@ -214,14 +220,65 @@ describe('the wizard', () => {
     // Unchanged text: confirming asks Claude nothing
     click('Deze feature bevestigen');
     expect(await screen.findByText('Bevestigd.')).toBeTruthy();
-    expect(prompts).toHaveLength(3);
-    // An edit takes the confirmation away; confirming then has Claude compare the text with the automation
+    // Confirming starts the balance check of this level and up: first the selection, then the judgement with sheet text
+    expect(await screen.findByText('Duidelijk sterk')).toBeTruthy();
+    expect(prompts).toHaveLength(5);
+    expect(prompts[3]).toContain('warlock-the hexblade | the Hexblade | Warlock');
+    expect(prompts[4]).toContain("## the Hexblade (Warlock, Xanathar's Guide to Everything)");
+    expect(prompts[4]).toContain("Hexblade's Curse");
+    expect(prompts[4]).toContain('Judge these levels only: 1.');
+    expect(prompts[4]).toContain('in Dutch');
+    const balance = screen.getByRole('region', { name: 'Balans op level 1' }).textContent!;
+    expect(balance).toContain('Beperk de extra damage tot één aanval per beurt.');
+    expect(balance).toContain('Dit is advies. Jij beslist wat je ermee doet.');
+    expect(balance).toContain('Buiten de meetlat gelaten als uitschieter: Twilight Domain (Cleric');
+    // An edit takes the confirmation away, and the balance feedback of this level lapses with it; confirming then has Claude compare the text with the automation
     type('Tekst op de sheet (Engels)', 'As a bonus action, I can curse a creature I can see within 30 ft for 1 minute\nMy weapon attacks deal +1d8 necrotic damage to the cursed creature');
     click('Deze feature bevestigen');
     expect(await screen.findByText('De tekst noemt 1d8, de sheet rekent met 1d6.')).toBeTruthy();
-    expect(prompts[3]).toContain('+1d8 necrotic damage');
+    expect(screen.queryByRole('region', { name: 'Balans op level 1' })).toBeNull();
+    expect(prompts[5]).toContain('+1d8 necrotic damage');
     click('Toch bevestigen');
     expect(await screen.findByText('Bevestigd.')).toBeTruthy();
+    // ... and is judged again on the new text
+    expect(await screen.findByText('Duidelijk sterk')).toBeTruthy();
+    expect(prompts).toHaveLength(8);
+    expect(prompts[7]).toContain('+1d8 necrotic damage');
+  });
+
+  it('checks the balance of the whole progression once before the download, without ever blocking it', async () => {
+    const prompts: string[] = [];
+    let usable = false;
+    const askClaude = async (p: string) => {
+      prompts.push(p);
+      if (p.includes('First pick what to compare it with')) return usable ? JSON.stringify({ keys: BALANCE_KEYS, outliers: [] }) : 'no idea';
+      if (p.includes('Give balance feedback')) return '{"findings": []}';
+      return 'unexpected';
+    };
+    const { download } = setup({ askClaude, lang: 'nl' });
+    await openFile(renderMpmb(SubclassDesignSchema.parse(testPatron)));
+    await screen.findByLabelText('Naam van de subclass');
+    step('Export');
+    // the download waits for the check
+    const dl = () => screen.getByRole('button', { name: /^Download/ }) as HTMLButtonElement;
+    expect(dl().disabled).toBe(true);
+    await screen.findByRole('button', { name: 'Controleer de balans' });
+    click('Controleer de balans');
+    // no usable answer: say so, offer a retry, and let the builder download anyway
+    expect(await screen.findByText(/Claude gaf geen bruikbaar balansoordeel/)).toBeTruthy();
+    expect(dl().disabled).toBe(false);
+    usable = true;
+    click('Opnieuw proberen');
+    expect(await screen.findByText('Claude heeft hier geen opmerkingen over de balans.')).toBeTruthy();
+    const judged = prompts[prompts.length - 1];
+    expect(judged).toContain('Judge the whole progression from level 1 to 20');
+    expect(dl().disabled).toBe(false);
+    fireEvent.click(dl());
+    await screen.findByText(/Gedownload/);
+    // the check travels in the file, so a reopened file does not ask again
+    const content = download.mock.calls[0][1];
+    const reopened = openScript(content);
+    expect(reopened.ok && reopened.draft.balance?.whole?.findings).toEqual([]);
   });
 
   it('discusses the subclass parts on their own, and shows the ones a feature brought along', async () => {

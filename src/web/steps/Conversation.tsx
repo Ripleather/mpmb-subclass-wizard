@@ -31,7 +31,7 @@ type Busy = 'talking' | 'converting' | 'checking' | null;
  * The conversation with Claude about one thing in the design, in two phases, and its review once it is set up.
  * The draft and the adapter are read through refs, since answers arrive after other changes.
  */
-export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel, firstLabel, examples = null }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string; firstLabel?: string; examples?: ExamplesView | null }) {
+export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLabel, firstLabel, examples = null, onConfirmed }: { t: Texts; draft: Draft; adapter: ConversationAdapter; askClaude: (p: string) => Promise<string>; onChange: (d: Draft) => void; confirmLabel: string; firstLabel?: string; examples?: ExamplesView | null; /** Called with the draft once the builder confirmed. */ onConfirmed?: (d: Draft) => void }) {
   const c = t.levels.conv;
   const latest = useRef(draft);
   latest.current = draft;
@@ -109,7 +109,9 @@ export function Conversation({ t, draft, adapter, askClaude, onChange, confirmLa
       }
     }
     setDifferences(null);
-    onChange(a.current.confirm(latest.current));
+    const next = a.current.confirm(latest.current);
+    onChange(next);
+    onConfirmed?.(next);
   };
 
   const converted = adapter.converted(draft);
