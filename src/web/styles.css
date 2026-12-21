@@ -190,3 +190,9 @@ section > .balance { margin-bottom: 1rem; }
 .verdict { font-weight: 700; }
 .finding-level { color: var(--muted, #6b6558); font-size: 0.9em; }
 .finding-label { font-weight: 600; }
+
+/* Removing a feature: away from the conversation's buttons, and only after a confirmation */
+.feature-tools { display: flex; justify-content: flex-end; min-height: 1.5rem; margin-bottom: 0.2rem; }
+.confirm-remove { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; font-size: 0.9rem; border-left: 4px solid var(--danger); background: #fbeeed; padding: 0.4rem 0.7rem; border-radius: var(--radius); width: 100%; }
+.confirm-remove span { flex: 1 1 14rem; }
+button.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }

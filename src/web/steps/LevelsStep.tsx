@@ -42,6 +42,8 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
   latest.current = draft;
   const [judging, setJudging] = useState<number[]>([]);
   const [judgeFailed, setJudgeFailed] = useState<number | null>(null);
+  // Removing a feature asks first: its conversation and text go with it
+  const [removing, setRemoving] = useState<number | null>(null);
   const judge = async (d: Draft, from: number) => {
     if (!askClaude) return;
     setJudgeFailed(null);
@@ -135,6 +137,23 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                   const kept = extras(f, t);
                   return (
                     <div class="feature" key={index}>
+                      <div class="feature-tools">
+                        {removing === index ? (
+                          <div class="confirm-remove" role="alertdialog" aria-label={l.removeAsk(f.name.trim())}>
+                            <span>{l.removeAsk(f.name.trim())}</span>
+                            <button type="button" class="danger-solid" onClick={() => { setRemoving(null); remove(index); }}>
+                              {l.removeYes}
+                            </button>
+                            <button type="button" onClick={() => setRemoving(null)}>
+                              {l.removeNo}
+                            </button>
+                          </div>
+                        ) : (
+                          <button type="button" class="link danger" onClick={() => setRemoving(index)}>
+                            {l.remove}
+                          </button>
+                        )}
+                      </div>
                       <Field label={l.featureName}>
                         {(id) => <input id={id} lang="en" value={f.name} onInput={(e) => update(index, { ...f, name: (e.currentTarget as HTMLInputElement).value })} />}
                       </Field>
@@ -171,10 +190,6 @@ export function LevelsStep({ t, lang = 'en', draft, onChange, official, retry, a
                           {l.keeps} {kept.join(', ')}
                         </p>
                       )}
-                      <button type="button" class="link danger" onClick={() => remove(index)}>
-                        {l.remove}
-                        {f.name.trim() ? `: ${f.name}` : ''}
-                      </button>
                     </div>
                   );
                 })}

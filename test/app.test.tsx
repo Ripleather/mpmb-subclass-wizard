@@ -371,6 +371,25 @@ describe('the wizard', () => {
     expect(await screen.findByRole('button', { name: /Download/ })).toBeTruthy();
   });
 
+  it('removes a feature only after the builder confirms it', async () => {
+    setup({ lang: 'nl' });
+    await openFile(renderMpmb(SubclassDesignSchema.parse(testPatron)));
+    await screen.findByLabelText('Naam van de subclass');
+    step('Per level');
+    const count = () => screen.getAllByLabelText('Naam van de feature').length;
+    const before = count();
+    const first = testPatron.features[0].name;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Feature verwijderen' })[0]);
+    expect(screen.getByText(`${first} verwijderen? Het gesprek en de tekst gaan mee weg.`)).toBeTruthy();
+    expect(count()).toBe(before);
+    click('Behouden');
+    expect(count()).toBe(before);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Feature verwijderen' })[0]);
+    click('Ja, verwijderen');
+    expect(count()).toBe(before - 1);
+    expect((screen.getAllByLabelText('Naam van de feature')[0] as HTMLInputElement).value).not.toBe(first);
+  });
+
   it('says so when Claude gives no usable answer', async () => {
     setup({ askClaude: async () => 'Sorry, I cannot help with that.' });
     click(/Start a new subclass/);
